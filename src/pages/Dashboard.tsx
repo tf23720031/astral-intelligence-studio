@@ -7,7 +7,7 @@ import type { Member } from '../types'
 import { Avatar, Portrait } from '../components/Portrait'
 import { AstralStage } from '../components/AstralStage'
 import { Bar, DemoStamp, EmptyState, Segmented, SourceBadge, StateDot } from '../components/ui'
-import { lowestQuota, quotaReadable } from '../components/QuotaPanel'
+import { lowestQuota, quotaReadable, QuotaCompact } from '../components/QuotaPanel'
 import { LOG_KIND_LABEL, STATE_LABEL, STATUS_LABEL, REPEAT_LABEL } from '../lib/labels'
 import { cn, countdown, fmtDateTime, fmtTime, relTime, useNow } from '../lib/utils'
 import { projectProgress } from '../lib/progress'
@@ -20,12 +20,9 @@ function greeting() {
 
 /* ────────── 角色檔案卡（沉浸式舞台下方） ────────── */
 function Dossier({ m, i }: { m: Member; i: number }) {
-  const now = useNow(1000)
   const tasks = useStudio((s) => s.tasks)
   const openChat = useTransient((s) => s.openChat)
   const t = tasks.find((x) => x.id === m.currentTaskId)
-  const first = m.quota.windows[0]
-  const low = lowestQuota(m)
   return (
     <article data-reveal="tilt" data-reveal-delay={i * .12} className="relative group">
       <div className="absolute -inset-px poly-cut" style={{ background: `linear-gradient(135deg, ${m.palette.primary}, transparent 45%, ${m.palette.accent}88)` }} />
@@ -45,13 +42,7 @@ function Dossier({ m, i }: { m: Member; i: number }) {
         </div>
         <div className="hairline my-2" />
         <div className="text-[12px] truncate" title={t?.title}>{t ? t.title : <span className="text-muted">無進行中任務</span>}</div>
-        {quotaReadable(m) && first ? (
-          <div className="mt-2">
-            <div className="flex justify-between text-[11px]"><span className="text-muted">剩餘額度</span><span className="tabular-nums">{first.remainingPct}%</span></div>
-            <Bar value={first.remainingPct} color={m.palette.primary} warn={low != null && low < m.quota.warnBelowPct} height={4} className="mt-1" />
-            <div className="flex justify-between text-[10.5px] text-muted mt-1"><span>恢復 {countdown(first.resetAt, now)}</span>{m.quota.source === 'demo' && <span className="text-lav">示範資料</span>}</div>
-          </div>
-        ) : <div className="mt-2 flex justify-between items-center text-[11px] text-muted">額度<SourceBadge source={m.quota.source} /></div>}
+        <div className="mt-2"><QuotaCompact member={m} /></div>
         <div className="flex items-end gap-4 mt-2.5 -ml-[96px] pl-1 text-[11px] whitespace-nowrap">
           <span className="text-muted flex flex-col leading-tight">待處理子任務<b className="font-display text-[20px] font-normal text-ink tabular-nums" data-count>{m.pendingSubtasks}</b></span>
           <span className="text-muted flex flex-col leading-tight">今日完成<b className="font-display text-[20px] font-normal text-ink tabular-nums" data-count>{m.completedToday}</b></span>
@@ -92,7 +83,7 @@ function CompactTeam({ members }: { members: Member[] }) {
           })}
         </tbody>
       </table>
-      <div className="px-4 py-2 text-[11px] text-muted border-t border-line/50">額度數值為示範資料；莓寶 GPT Dot 待串接，不顯示額度。</div>
+      <div className="px-4 py-2 text-[11px] text-muted border-t border-line/50">依各成員來源顯示真實、快取或示範額度；莓寶 GPT Dot 待串接。</div>
     </div>
   )
 }
@@ -214,17 +205,17 @@ export default function Dashboard() {
       </Block>
     ),
     availability: (
-      <Block key="availability" id="availability" eyebrow="Ensemble" title="AI 團隊整體可用狀態" {...bp} action={<DemoStamp />}>
+      <Block key="availability" id="availability" eyebrow="Ensemble" title="AI 團隊整體可用狀態" {...bp} action={!ui.liveMonitor && <DemoStamp />}>
         <div className="space-y-2.5">
           {members.map((m) => {
             const q = lowestQuota(m)
-            const available = m.enabled && !m.dispatchPaused && m.cliStatus === 'connected' && (q == null || q > m.quota.reservePct)
+            const available = m.enabled && !m.dispatchPaused && m.cliStatus === 'connected' && q != null && q > m.quota.reservePct
             return (
               <div key={m.id} className="flex items-center gap-2.5">
                 <Avatar member={m} size={24} />
                 <span className="text-[12.5px] w-14">{m.name}</span>
                 <div className="flex-1"><Bar value={quotaReadable(m) ? q : null} color={m.palette.primary} height={4} /></div>
-                <span className={cn('text-[11px] w-16 text-right', available ? 'text-ok' : 'text-muted')}>{m.cliStatus === 'pending' ? '待串接' : available ? '可派發' : m.dispatchPaused ? '暫停派發' : '額度保留'}</span>
+                <span className={cn('text-[11px] w-16 text-right', available ? 'text-ok' : 'text-muted')}>{m.cliStatus === 'pending' ? '待串接' : available ? '額度可用' : m.cliStatus !== 'connected' ? '未連線' : q == null ? '無額度資料' : m.dispatchPaused ? '暫停派發' : '額度保留'}</span>
               </div>
             )
           })}

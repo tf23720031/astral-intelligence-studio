@@ -11,6 +11,7 @@ import {
 } from '../data/mock'
 import { redact } from '../lib/utils'
 import { WORKFLOW_TEMPLATES } from '../data/workflowTemplates'
+import { isMonitored, MONITORED_ADAPTERS, readBridgeStatus } from '../services/adapters'
 
 export interface WorkflowRun { id: string; at: string; mode: 'simulate' | 'step'; status: 'success' | 'failed' | 'stopped'; steps: { nodeId: string; label: string; ok: boolean; note: string }[] }
 export interface WorkflowDoc { id: string; name: string; description: string; nodes: Node[]; edges: Edge[]; updatedAt: string; runs: WorkflowRun[] }
@@ -26,6 +27,7 @@ interface UIState {
   paused: boolean
   emergency: boolean
   autoScroll: boolean
+  liveMonitor: boolean
 }
 
 interface StudioState {
@@ -57,6 +59,8 @@ interface StudioState {
   addMember: (m: Member) => void
   removeMember: (id: string) => void
   refreshQuota: (id: string) => Promise<void>
+  setMonitorMode: (live: boolean) => void
+  syncAdapter: (kind: string, manual?: boolean) => Promise<void>
 
   addTask: (t: Partial<Task> & { title: string }) => string
   updateTask: (id: string, p: Partial<Task>) => void
@@ -105,7 +109,7 @@ interface StudioState {
 
 const initialUI: UIState = {
   theme: 'light', sidebarCollapsed: false, rightPanelOpen: true, rightPanelWidth: 320, viewMode: 'immersive',
-  reducedMotion: false, starfield: true, paused: false, emergency: false, autoScroll: true,
+  reducedMotion: false, starfield: true, paused: false, emergency: false, autoScroll: true, liveMonitor: false,
 }
 
 function seedQuotaHistory(members: Member[]) {
@@ -165,14 +169,55 @@ export const useStudio = create<StudioState>()(
       updateMember: (id, p) => set((s) => ({ members: s.members.map((m) => (m.id === id ? { ...m, ...p } : m)) })),
       addMember: (m) => set((s) => ({ members: [...s.members, m] })),
       removeMember: (id) => set((s) => ({ members: s.members.filter((m) => m.id !== id) })),
+      setMonitorMode: (live) => {
+        if (get().ui.liveMonitor === live) return
+        set((s) => ({
+          ui: { ...s.ui, liveMonitor: live },
+          members: s.members.map((m) => {
+            if (!isMonitored(m.adapter)) return m
+            const demo = DEMO_MEMBERS.find((d) => d.id === m.id)
+            if (!live && demo) return { ...m, model: demo.model, availableModels: demo.availableModels, loginStatus: demo.loginStatus, cliStatus: demo.cliStatus, quota: { ...demo.quota, autoRefresh: m.quota.autoRefresh, reservePct: m.quota.reservePct, warnBelowPct: m.quota.warnBelowPct } }
+            return { ...m, model: '尚未偵測模型', availableModels: [], loginStatus: 'unknown' as const, cliStatus: 'disconnected' as const, quota: { ...m.quota, plan: '尚未偵測', source: 'disconnected' as const, windows: [], lastSyncAt: null } }
+          }),
+          adapters: s.adapters.map((a) => isMonitored(a.kind) ? { ...a, installed: null, version: null, login: 'unknown' as const, plan: null, models: [], canReadQuota: 'unknown' as const, canExecute: 'no' as const, lastSyncAt: null, lastTest: undefined } : a),
+        }))
+        get().log({ kind: 'system', memberId: 'owner', simulated: false, message: live ? '已切換至真實額度監控；任務仍為示範，不會執行 CLI 任務。' : '已切換至示範資料模式。' })
+        if (live) void Promise.all(MONITORED_ADAPTERS.map(kind => get().syncAdapter(kind)))
+      },
+      syncAdapter: async (kind, manual = false) => {
+        if (!isMonitored(kind)) return
+        const liveAtStart = get().ui.liveMonitor
+        const r = await readBridgeStatus(kind)
+        if (get().ui.liveMonitor !== liveAtStart) return
+        const { source, windows, reason, ...info } = r
+        const at = iso()
+        set((s) => {
+          const adapters = s.adapters.map((a) => a.kind === kind ? { ...a, ...info, lastTest: { at, ok: info.installed === true && info.login === 'logged_in', message: reason } } : a)
+          if (!s.ui.liveMonitor) return { adapters }
+          const qh = { ...s.quotaHistory }
+          const members = s.members.map((m): Member => {
+            if (m.adapter !== kind) return m
+            windows.forEach(w => {
+              if (w.remainingPct == null || !info.lastSyncAt) return
+              const history = qh[w.id] ?? []
+              if (history.at(-1)?.at !== info.lastSyncAt) qh[w.id] = [...history.slice(-47), { at: info.lastSyncAt, pct: w.remainingPct }]
+            })
+            return { ...m, loginStatus: info.login === 'pending' ? 'unknown' : info.login, cliStatus: info.installed && info.login === 'logged_in' ? 'connected' : 'disconnected', model: info.models[0] ?? '尚未偵測模型', availableModels: info.models, quota: { ...m.quota, source, plan: info.plan ?? '未提供方案', windows, lastSyncAt: info.lastSyncAt } }
+          })
+          return { adapters, members, quotaHistory: qh }
+        })
+        if (manual) get().log({ kind: 'quota', memberId: 'system', simulated: false, message: kind + '：' + reason })
+      },
       refreshQuota: async (id) => {
         const m = get().members.find((x) => x.id === id)
         if (!m) return
-        if (m.quota.source === 'pending_integration' || m.isLocal) {
+        if (get().ui.liveMonitor && isMonitored(m.adapter)) { await get().syncAdapter(m.adapter, true); return }
+        if (m.quota.source === 'pending_integration' || m.isLocal || m.quota.source !== 'demo') {
           get().log({ kind: 'quota', memberId: id, message: `${m.name}：無可用的額度來源（${m.isLocal ? '本地模型無平台額度' : '待串接'}）` })
           return
         }
         await wait(700)
+        if (get().ui.liveMonitor) return
         // 示範模式：僅模擬同步時間更新，數值為示範資料的微幅變化
         const windows = m.quota.windows.map((w) => (w.remainingPct == null ? w : { ...w, remainingPct: Math.max(0, Math.min(100, w.remainingPct - Math.round(Math.random() * 2))) }))
         get().updateMember(id, { quota: { ...m.quota, windows, lastSyncAt: iso() } })
@@ -230,7 +275,9 @@ export const useStudio = create<StudioState>()(
       duplicateProject: (id) => {
         const p = get().projects.find((x) => x.id === id)
         if (!p) return ''
-        return get().addProject({ ...p, id: undefined as unknown as string, name: `${p.name}（副本）`, archived: false, createdAt: iso(), commits: [], tests: [] })
+        const { id: _originalId, ...copy } = p
+        void _originalId
+        return get().addProject({ ...copy, name: `${p.name}（副本）`, archived: false, createdAt: iso(), commits: [], tests: [] })
       },
 
       createMeeting: (m) => {
@@ -287,13 +334,13 @@ export const useStudio = create<StudioState>()(
 
       updateAdapter: (kind, p) => set((s) => ({ adapters: s.adapters.map((a) => (a.kind === kind ? { ...a, ...p } : a)) })),
       testAdapter: async (kind) => {
-        await wait(900)
+        if (isMonitored(kind)) { await get().syncAdapter(kind, true); return }
         const a = get().adapters.find((x) => x.kind === kind)
         if (!a) return
         // 前端無法直接偵測本機 CLI；需透過本機後端（Electron / FastAPI / Node）以 subprocess 檢查
         const message = a.pending
           ? 'GPT Dot 官方 CLI 串接方式尚未確認，無法測試連線。'
-          : '前端模式未連接本機後端服務，無法偵測 CLI。請啟動本機 Bridge（ws://127.0.0.1:7820）後再試。'
+          : '此 Adapter 尚未實作本機監控。'
         get().updateAdapter(kind, { lastTest: { at: iso(), ok: false, message } })
         get().log({ kind: 'warning', memberId: 'system', message: `${a.name} 連線測試：${message}` })
       },
@@ -311,17 +358,27 @@ export const useStudio = create<StudioState>()(
       })),
       clearMemberChat: (memberId) => set((s) => ({ memberChats: { ...s.memberChats, [memberId]: [] } })),
 
-      resetDemo: () => set({ ...seed(), ui: { ...get().ui, paused: false, emergency: false } }),
+      resetDemo: () => set({ ...seed(), ui: { ...get().ui, paused: false, emergency: false, liveMonitor: false } }),
     }),
     {
       name: 'astral-studio:v1',
       storage: createJSONStorage(() => localStorage),
-      version: 2,
+      version: 3,
       // v2：角色素材更新（新增去背立繪），以內建素材路徑覆蓋舊資料，保留使用者自訂形象
       migrate: (persisted, from) => {
         const st = persisted as StudioState
         if (from < 2 && st?.members) st.members = st.members.map((m) => { const d = DEMO_MEMBERS.find((x) => x.id === m.id); return d ? { ...m, portraits: d.portraits } : m })
+        if (from < 3) st.ui = { ...initialUI, ...st.ui, liveMonitor: false }
         return st
+      },
+      merge: (persisted, current) => {
+        const st = persisted as Partial<StudioState> | undefined
+        const members = (st?.members ?? current.members).map((m): Member => {
+          if (m.quota.source !== 'live' && m.quota.source !== 'cached') return m
+          const windows = m.quota.windows.filter(w => !w.resetAt || Date.parse(w.resetAt) > Date.now())
+          return { ...m, quota: { ...m.quota, source: windows.length ? 'cached' : 'unreadable', windows } }
+        })
+        return { ...current, ...st, ui: { ...current.ui, ...st?.ui }, members }
       },
     },
   ),

@@ -2,7 +2,7 @@
  * CLI Adapter 架構（預留）
  *
  * 前端不直接執行 CLI。未來架構：
- *   React 前端 ⇄ WebSocket ⇄ 本機 Bridge（Electron main / Node.js / Python FastAPI）
+ *   React 前端 ⇄ Vite HTTP proxy ⇄ 本機唯讀 Bridge（任務執行尚未整合）
  *                                   └─ subprocess 呼叫官方 CLI（codex / claude / antigravity）
  *                                   └─ SQLite 本機資料庫
  *
@@ -12,7 +12,7 @@
  *  - 前端不儲存明文登入憑證。
  *  - 額度無法讀取時回傳 source: 'unreadable'，不得估算。
  * ─────────────────────────────────────────────── */
-import type { AdapterKind, QuotaInfo } from '../types'
+import type { AdapterKind, AdapterInfo, QuotaInfo, QuotaWindow } from '../types'
 
 export interface CliProbe { installed: boolean; version: string | null; login: 'logged_in' | 'logged_out' | 'unknown'; plan: string | null; models: string[] }
 export interface ExecRequest { taskId: string; prompt: string; cwd?: string; model?: string; maxMinutes: number; maxRetries: number }
@@ -32,18 +32,40 @@ export interface CliAdapter {
   login(): Promise<void>          // 觸發官方 CLI 登入流程（由後端開啟官方頁面）
 }
 
-/** 本機 Bridge 連線（預留）。目前前端模式永遠回報未連線。 */
+/** 本機監控 Bridge：僅讀取狀態與額度，不提供任意指令執行。 */
+export const MONITORED_ADAPTERS = ['codex-cli', 'claude-code-cli', 'antigravity-cli'] as const
+export type MonitoredAdapter = typeof MONITORED_ADAPTERS[number]
+export function isMonitored(kind: string): kind is MonitoredAdapter {
+  return (MONITORED_ADAPTERS as readonly string[]).includes(kind)
+}
+export interface BridgeSnapshot extends Pick<AdapterInfo, 'installed' | 'version' | 'login' | 'plan' | 'models' | 'canReadQuota' | 'canExecute' | 'lastSyncAt'> {
+  source: 'live' | 'cached' | 'logged_out' | 'disconnected' | 'unreadable'
+  windows: QuotaWindow[]
+  reason: string
+}
+
+export function disconnectedSnapshot(): BridgeSnapshot {
+  return { installed: null, version: null, login: 'unknown', plan: null, models: [], canReadQuota: 'unknown', canExecute: 'no', lastSyncAt: null, source: 'disconnected', windows: [], reason: '本機 Bridge 未連接。請另開終端機執行 npm run bridge，並由 localhost:5173 開啟工作站。' }
+}
+export async function readBridgeStatus(kind: MonitoredAdapter): Promise<BridgeSnapshot> {
+  try {
+    const res = await fetch('/api/bridge/status/' + kind, { cache: 'no-store', signal: AbortSignal.timeout(40000) })
+    if (!res.ok) return disconnectedSnapshot()
+    const json = await res.json() as BridgeSnapshot
+    if (!['live','cached','logged_out','disconnected','unreadable'].includes(json.source) || !Array.isArray(json.windows) || typeof json.reason !== 'string') return disconnectedSnapshot()
+    return json
+  } catch { return disconnectedSnapshot() }
+}
 export class BridgeClient {
-  url: string
-  socket: WebSocket | null = null
-  constructor(url = 'ws://127.0.0.1:7820') { this.url = url }
-  get connected() { return this.socket?.readyState === WebSocket.OPEN }
-  connect(): Promise<boolean> {
-    // 預留：實作時建立 WebSocket 並做握手與版本協商
-    return Promise.resolve(false)
+  async connect(): Promise<boolean> {
+    try {
+      const response = await fetch('/api/bridge/health', { cache: 'no-store', signal: AbortSignal.timeout(3000) })
+      return response.ok && (await response.json()).service === 'astral-bridge'
+    } catch { return false }
   }
 }
 
+/** 真實執行、登入及任務事件仍保留介面；此版本不呼叫任何模型任務。 */
 /** 未串接時的安全預設：所有呼叫皆回報無法使用，不產生假資料。 */
 export class UnavailableAdapter implements CliAdapter {
   kind: AdapterKind

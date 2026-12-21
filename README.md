@@ -1,6 +1,6 @@
 # AI 星穹事務所 · Astral Intelligence Studio
 
-多 AI 代理協作桌面工作站（前端版本）。所有資料皆為**明確標示的示範資料**，不需要 API Key，也沒有真實帳號驗證。
+多 AI 代理協作桌面工作站。預設為**明確標示的示範資料**；本機唯讀 Bridge 可選擇性偵測已登入的官方 CLI 與讀取真實額度，不需要 API Key。任務、會議及排程執行仍為示範。
 
 ![工作室總覽](docs/screenshot-light.png)
 ![夜間星象圖書館](docs/screenshot-dark.png)
@@ -13,6 +13,56 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # 產出 dist/
 ```
+
+## 真實 CLI 額度監控（第 1 階段）
+
+此階段只讀取各家**官方 CLI** 的狀態與額度，不會送出模型提示詞、執行專案任務、登入或購買額度。
+
+1. 依各家官方安裝說明安裝 Codex CLI、Claude Code、Google Antigravity CLI。
+2. 使用各自官方指令登入訂閱帳號：`codex login`、`claude` 後使用 `/login`、`agy login`。不要將 API Key 或任何登入憑證輸入本應用。
+3. 專案根目錄同時開啟兩個終端機，執行：
+
+   ```bash
+   npm install
+   # 終端機 A
+   npm run bridge
+   # 終端機 B
+   npm run dev
+   ```
+
+4. 開啟 http://127.0.0.1:5173/settings → CLI 連線設定 → 開啟「真實額度」→ 更新所有額度。
+5. 每五分鐘更新啟用自動更新的成員。關閉真實額度可回到明確標記的示範模式。
+
+| 服務 | 真實資料來源 | 限制 |
+|---|---|---|
+| Codex | 官方 `codex app-server` 的 `account/read`、`account/rateLimits/read` | 限 ChatGPT 訂閱登入。依實際回傳的額度視窗顯示，不重複計算 |
+| Claude | 官方 `claude auth status`、選用 Statusline 快取 | 用量需要包含 `rate_limits` 的 Statusline 更新；不是即時輪詢 |
+| Antigravity | `agy login --status`、`agy usage --json` | 需 v1.5.22+；只解析明確的百分比欄位，未知格式或僅計數的額度會顯示無法讀取 |
+| GPT Dot／本地模型 | 尚未實作 | 不顯示假用量 |
+
+### Claude Statusline 選用設定
+
+若希望工作站顯示 Claude 帳號的剩餘額度，可在 Claude Code 官方 Statusline 設定中手動使用 **絕對路徑**：
+
+```json
+{
+  "statusLine": {
+    "type": "command",
+    "command": "node \"C:/your-project/astral-intelligence-studio/bridge/claude-statusline.mjs\""
+  }
+}
+```
+
+將範例路徑替換為自己的路徑。既有設定請先備份並合併，不要直接覆蓋其他設定；如已使用其他 statusline，請自行整合。此 helper 僅寫入有效的額度視窗及擷取時間至 `~/.astral-studio/claude-quota.json`，不保存其餘 stdin 欄位，也不會要求額外模型回覆。Claude 在首次回覆前可能沒有額度欄位；快取逾期後畫面會隱藏數值。切換 Claude 帳號時請刪除這份快取並重新取得，以免將舊帳號的額度誤認為現有帳號。
+
+唯讀 Bridge 僅監聽 127.0.0.1:7820，透過 Vite 同源代理提供固定 GET 路徑，不提供任意 shell 執行、檔案讀取或新增付費額度功能；請勿透過公開網域／反向代理暴露此端口。靜態部署仍可使用示範模式。
+
+```bash
+npm run test:bridge
+npm run build
+```
+
+官方參考：[Codex App Server](https://learn.chatgpt.com/docs/app-server)、[Claude Statusline](https://code.claude.com/docs/en/statusline)、[Antigravity quotas](https://antigravity.google/docs/cli/commands/usage/)。
 
 ## 頁面
 
@@ -55,7 +105,7 @@ src/
   pages/            各頁面（lazy load）
 ```
 
-預留：Electron 封裝、Node.js／FastAPI 本機 Bridge（WebSocket）、SQLite、CLI subprocess。
+現有：Node.js 唯讀本機 Bridge 與 Vite HTTP proxy。預留：Electron 封裝、SQLite、任務執行與事件串流。
 
 ## 誠實標示原則
 

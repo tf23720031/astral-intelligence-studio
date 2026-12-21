@@ -25,3 +25,31 @@ test('Antigravity accepts explicit percentages only, not ambiguous counts or con
   assert.deepEqual(agyWindows({unknown:'anything'}),[])
   assert.deepEqual(agyWindows({remainingPct:101,resetsAt:1900000000}),[])
 })
+
+test('Antigravity 1.6.1 usage envelope converts a shared weekly bucket fraction exactly once', () => {
+  const build = (buckets, status = 'SUCCESS') => ({
+    status,
+    response: 'Gemini Models\tWeekly Limit Remaining\t100%\t2030-01-01T10:14:31Z\n',
+    usage: { total_tokens: 0 },
+    command: { name: 'usage', data: { groups: [{
+      name: 'Gemini Models',
+      description: 'Models within this group: Gemini Helium, Gemini Hydrogen',
+      buckets
+    }] } }
+  })
+  const weekly = { id: 'gemini-weekly', name: 'Weekly Limit Remaining', window: 'weekly', reset_time: '2030-01-01T10:14:31Z' }
+  const w = agyWindows(build([{ ...weekly, remaining_fraction: 1 }, { ...weekly, remaining_fraction: 1 }]))
+  assert.equal(w.length, 1)
+  assert.deepEqual(w[0], {
+    id: 'live:agy:Gemini%20Models:gemini-weekly',
+    modelGroup: 'Gemini Models', label: '每週額度', period: 'weekly',
+    periodHours: 168, remainingPct: 100, resetAt: '2030-01-01T10:14:31.000Z'
+  })
+  assert.equal(agyWindows(build([{ ...weekly, remaining_fraction: 0.435 }]))[0].remainingPct, 43.5)
+  assert.equal(agyWindows(build([{ ...weekly, remaining_fraction: 0 }]))[0].remainingPct, 0)
+  for (const invalid of [undefined, null, '1', -0.1, 1.01]) {
+    assert.deepEqual(agyWindows(build([{ ...weekly, remaining_fraction: invalid }])), [])
+  }
+  assert.deepEqual(agyWindows(build([{ ...weekly, remaining_fraction: 1 }], 'ERROR')), [])
+  assert.deepEqual(agyWindows({ remaining_fraction: 1, reset_time: weekly.reset_time }), [])
+})

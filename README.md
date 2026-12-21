@@ -37,7 +37,7 @@ npm run build    # 產出 dist/
 |---|---|---|
 | Codex | 官方 `codex app-server` 的 `account/read`、`account/rateLimits/read` | 限 ChatGPT 訂閱登入。依實際回傳的額度視窗顯示，不重複計算 |
 | Claude | 官方 `claude auth status`、選用 Statusline 快取 | 用量需要包含 `rate_limits` 的 Statusline 更新；不是即時輪詢 |
-| Antigravity | `agy login --status`、`agy usage --json` | 需 v1.5.22+；只解析明確的百分比欄位，未知格式或僅計數的額度會顯示無法讀取 |
+| Antigravity | `agy login --status`、`agy usage --json` | 需 v1.5.22+；支援 v1.6.1 實際回傳的共享模型群組額度（remaining_fraction × 100）及明確百分比欄位；未知格式或僅計數的額度會顯示無法讀取 |
 | GPT Dot／本地模型 | 尚未實作 | 不顯示假用量 |
 
 ### Claude Statusline 選用設定

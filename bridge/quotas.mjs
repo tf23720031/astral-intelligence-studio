@@ -38,9 +38,31 @@ export function claudeWindows(rateLimits, now = Date.now()) {
     return windowOf('live:claude:' + key, 'Claude 帳號', hours === 5 ? '5 小時額度' : '每週額度', used == null ? null : pct(100 - used), resetAt, hours)
   }).filter(Boolean)
 }
-// Antigravity's JSON can vary with CLI release. Accept explicitly named percent/used fields
-// only (never ambiguous fraction, count, token or credit fields). Unknown shapes stay unreadable.
+// Antigravity's usage command has a structured envelope in newer CLI releases.
+// remaining_fraction is a documented-by-output ratio (0..1) only in these quota buckets;
+// never interpret arbitrary fractions, counts, token or credit fields as percentages.
 export function agyWindows(response) {
+  if (response?.command?.name === 'usage' && Array.isArray(response.command.data?.groups)) {
+    if (response.status !== 'SUCCESS') return []
+    const seen = new Set()
+    return response.command.data.groups.flatMap(group => {
+      if (!Array.isArray(group?.buckets)) return []
+      return group.buckets.flatMap(bucket => {
+        const fraction = number(bucket?.remaining_fraction)
+        const reset = resetISO(bucket?.reset_time)
+        const id = string(bucket?.id)
+        const name = string(group?.name)
+        if (fraction === null || fraction < 0 || fraction > 1 || !reset || !id || !name) return []
+        const stableId = 'live:agy:' + encodeURIComponent(name) + ':' + encodeURIComponent(id)
+        if (seen.has(stableId)) return []
+        seen.add(stableId)
+        const hours = bucket.window === 'weekly' ? 168 : bucket.window === 'daily' ? 24 : 0
+        const label = hours === 168 ? '每週額度' : hours === 24 ? '每日額度' : string(bucket.name) || '額度限制'
+        return [windowOf(stableId, name, label, pct(fraction * 100), reset, hours)]
+      })
+    })
+  }
+  // Legacy shapes: only explicit percent fields; unknown shapes stay unreadable.
   const windows = []
   function walk(value, ancestors = [], depth = 0) {
     if (!value || typeof value !== 'object' || depth > 8) return

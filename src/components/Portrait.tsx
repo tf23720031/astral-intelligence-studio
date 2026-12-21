@@ -1,7 +1,7 @@
 import { cn } from '../lib/utils'
 import type { Member } from '../types'
 
-type Variant = 'full' | 'bust' | 'chibi' | 'avatar' | 'sheet'
+type Variant = 'full' | 'bust' | 'chibi' | 'avatar' | 'sheet' | 'cutout'
 
 /** 莓寶 GPT Dot 預留形象：原創星點徽記，非角色立繪 */
 function DotPlaceholder({ member, variant }: { member: Member; variant: Variant }) {
@@ -28,7 +28,7 @@ function DotPlaceholder({ member, variant }: { member: Member; variant: Variant 
 
 export function Portrait({ member, variant = 'bust', className, imgClassName, framed = true }: { member: Member; variant?: Variant; className?: string; imgClassName?: string; framed?: boolean }) {
   const src = member.customPortrait ?? member.portraits[variant] ?? member.portraits.bust ?? member.portraits.full
-  const fit = variant === 'full' || variant === 'chibi' || variant === 'sheet' ? 'object-contain' : 'object-cover object-top'
+  const fit = variant === 'full' || variant === 'chibi' || variant === 'sheet' || variant === 'cutout' ? 'object-contain' : 'object-cover object-top'
   return (
     <div className={cn('relative overflow-hidden', framed && 'portrait-frame', className)}>
       {src ? (

@@ -91,12 +91,8 @@ body {
 .scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
 .scroll-thin::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; }
 
-/* 角色立繪：淺色模式融入紙張，深色模式以藏書票框呈現 */
-.portrait-img { mix-blend-mode: multiply; }
-.dark .portrait-frame { background: #F3EFE8; }
-.dark .portrait-img { mix-blend-mode: normal; }
-/* 深色模式：立繪以收藏版畫的形式呈現（奶油紙底 + 香檳金細框） */
-.dark .portrait-station { background: #F3EFE8; border-radius: 10px; padding: 6px; box-shadow: 0 0 0 1px rgb(var(--gold) / .7), 0 0 0 5px rgb(var(--bg)), 0 0 0 6px rgb(var(--gold) / .35), 0 20px 40px -20px #000; }
+/* 角色立繪：完整彩色插畫，直接呈現；去背立繪以投影融入場景 */
+.cutout-shadow { filter: drop-shadow(0 24px 30px rgb(var(--shadow) / .35)) drop-shadow(0 2px 2px rgb(var(--shadow) / .25)); }
 
 /* 呼吸動畫（靜態立繪的輕微浮動，非 Live2D） */
 @keyframes breathe { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
@@ -141,3 +137,84 @@ body {
 .md th, .md td { border: 1px solid rgb(var(--line)); padding: 3px 8px; }
 .md th { background: rgb(var(--ink)/.04); font-weight: 500; }
 .tok-k { color: #C9A2E0 } .tok-s { color: #A8D5B9 } .tok-c { color: #8A8796; font-style: italic } .tok-n { color: #E7C08B }
+
+/* ───────────── 多邊形與定位裝飾（Polygon kit） ───────────── */
+.poly-shard-a { clip-path: polygon(12% 0, 100% 6%, 88% 100%, 0 92%); }
+.poly-shard-b { clip-path: polygon(0 8%, 86% 0, 100% 84%, 14% 100%); }
+.poly-shard-c { clip-path: polygon(8% 4%, 94% 0, 100% 96%, 0 100%); }
+.poly-diamond { clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
+.poly-hex { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+.poly-tri { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.poly-cut { clip-path: polygon(0 0, calc(100% - 22px) 0, 100% 22px, 100% 100%, 22px 100%, 0 calc(100% - 22px)); }
+.poly-cut-sm { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px)); }
+.poly-tag { clip-path: polygon(0 0, 100% 0, calc(100% - 12px) 100%, 0 100%); }
+.poly-slant { clip-path: polygon(0 0, 100% 0, 100% 86%, 0 100%); }
+.poly-ticket { clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 50%, calc(100% - 10px) 100%, 10px 100%, 0 50%); }
+
+/* 描邊大字 */
+.text-outline { color: transparent; -webkit-text-stroke: 1px rgb(var(--gold) / .55); }
+.text-outline-ink { color: transparent; -webkit-text-stroke: 1px rgb(var(--ink) / .16); }
+.writing-vertical { writing-mode: vertical-rl; text-orientation: upright; letter-spacing: .35em; }
+
+/* 舞台底色：淺色為晨光羊皮紙、深色為夜空 */
+.stage-sky {
+  background:
+    radial-gradient(60% 70% at 50% 110%, rgb(var(--gold) / .28), transparent 70%),
+    radial-gradient(50% 60% at 15% 10%, rgb(var(--lav) / .35), transparent 70%),
+    radial-gradient(40% 50% at 90% 20%, rgb(var(--gold) / .16), transparent 70%),
+    linear-gradient(180deg, rgb(var(--surface)), rgb(var(--bg)));
+}
+.dark .stage-sky {
+  background:
+    radial-gradient(60% 70% at 50% 110%, rgb(var(--gold) / .22), transparent 70%),
+    radial-gradient(50% 60% at 15% 10%, rgb(92 84 140 / .45), transparent 70%),
+    radial-gradient(40% 50% at 90% 20%, rgb(52 90 140 / .3), transparent 70%),
+    linear-gradient(180deg, #16151F, #0F0F16);
+}
+.grid-lines {
+  background-image: linear-gradient(rgb(var(--gold) / .09) 1px, transparent 1px), linear-gradient(90deg, rgb(var(--gold) / .09) 1px, transparent 1px);
+  background-size: 48px 48px;
+  mask-image: radial-gradient(70% 60% at 50% 50%, #000, transparent);
+}
+
+/* ───────────── 關鍵影格動畫 ───────────── */
+@keyframes float-y { 0%,100% { transform: translate3d(0,0,0) } 50% { transform: translate3d(0,-10px,0) } }
+@keyframes float-r { 0%,100% { transform: rotate(-4deg) translateY(0) } 50% { transform: rotate(4deg) translateY(-8px) } }
+@keyframes spin { to { transform: rotate(360deg) } }
+@keyframes spin-rev { to { transform: rotate(-360deg) } }
+@keyframes marquee { to { transform: translateX(-50%) } }
+@keyframes twinkle { 0%,100% { opacity: .2; transform: scale(.7) } 50% { opacity: 1; transform: scale(1) } }
+@keyframes sweep { 0% { transform: translateX(-120%) skewX(-18deg) } 60%,100% { transform: translateX(320%) skewX(-18deg) } }
+@keyframes dash { to { stroke-dashoffset: -200 } }
+@keyframes wobble { 0%,100% { transform: rotate(-6deg) } 50% { transform: rotate(5deg) translateY(-4px) } }
+@keyframes poly-morph {
+  0%,100% { clip-path: polygon(12% 0, 100% 6%, 88% 100%, 0 92%) }
+  33% { clip-path: polygon(0 10%, 92% 0, 100% 90%, 8% 100%) }
+  66% { clip-path: polygon(6% 4%, 100% 0, 94% 96%, 0 100%) }
+}
+@keyframes rise-in { from { opacity: 0; transform: translateY(40px) } to { opacity: 1; transform: none } }
+@keyframes glow-pulse { 0%,100% { opacity: .35 } 50% { opacity: .75 } }
+@keyframes scan { from { transform: translateY(-100%) } to { transform: translateY(100%) } }
+
+.anim-float { animation: float-y 7s ease-in-out infinite; }
+.anim-float-r { animation: float-r 9s ease-in-out infinite; }
+.anim-spin { animation: spin 40s linear infinite; }
+.anim-spin-fast { animation: spin 14s linear infinite; }
+.anim-spin-rev { animation: spin-rev 60s linear infinite; }
+.anim-marquee { animation: marquee 38s linear infinite; }
+.anim-twinkle { animation: twinkle 3.2s ease-in-out infinite; }
+.anim-dash { stroke-dasharray: 4 6; animation: dash 6s linear infinite; }
+.anim-wobble { animation: wobble 4.5s ease-in-out infinite; transform-origin: 50% 90%; }
+.anim-morph { animation: poly-morph 14s ease-in-out infinite; }
+.anim-glow { animation: glow-pulse 4s ease-in-out infinite; }
+.sweep { position: relative; overflow: hidden; }
+.sweep::after { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 30%; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .35), transparent); animation: sweep 5.5s ease-in-out infinite; pointer-events: none; }
+.group:hover .hover-pop { transform: translateY(-14px) scale(1.04); }
+.hover-pop { transition: transform .7s cubic-bezier(.2,.8,.2,1); }
+
+/* 捲動進度 */
+.scroll-progress { transform-origin: 0 50%; transform: scaleX(0); }
+
+@media (prefers-reduced-motion: reduce) {
+  .anim-float, .anim-float-r, .anim-spin, .anim-spin-fast, .anim-spin-rev, .anim-marquee, .anim-twinkle, .anim-dash, .anim-wobble, .anim-morph, .anim-glow, .sweep::after { animation: none; }
+}

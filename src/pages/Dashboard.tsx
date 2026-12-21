@@ -1,13 +1,11 @@
-import { motion } from 'framer-motion'
-import gsap from 'gsap'
 import { ArrowUpRight, CalendarClock, CheckCircle2, Clock, GripVertical, Hourglass, MessageCircle, Send, Sparkles, UserCheck } from 'lucide-react'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useStudio } from '../store/useStudio'
 import { useTransient } from '../store/useTransient'
 import type { Member } from '../types'
 import { Avatar, Portrait } from '../components/Portrait'
-import { Desk, StudioBackdrop } from '../components/StudioScene'
+import { AstralStage } from '../components/AstralStage'
 import { Bar, DemoStamp, EmptyState, Segmented, SourceBadge, StateDot } from '../components/ui'
 import { lowestQuota, quotaReadable } from '../components/QuotaPanel'
 import { LOG_KIND_LABEL, STATE_LABEL, STATUS_LABEL, REPEAT_LABEL } from '../lib/labels'
@@ -20,46 +18,31 @@ function greeting() {
   return h < 5 ? '夜深了，星辰仍在運轉' : h < 11 ? '早安，事務所已點亮晨燈' : h < 14 ? '午安，今日的星盤正在推進' : h < 18 ? '午後好，委託持續進行中' : '晚安，夜間星象圖書館開館'
 }
 
-/* ────────── 角色工作站（沉浸式） ────────── */
-function Station({ m, i }: { m: Member; i: number }) {
+/* ────────── 角色檔案卡（沉浸式舞台下方） ────────── */
+function Dossier({ m, i }: { m: Member; i: number }) {
   const now = useNow(1000)
   const tasks = useStudio((s) => s.tasks)
   const openChat = useTransient((s) => s.openChat)
   const t = tasks.find((x) => x.id === m.currentTaskId)
   const first = m.quota.windows[0]
   const low = lowestQuota(m)
-  const active = ['working', 'thinking', 'researching', 'meeting'].includes(m.state)
-  if (m.live2d.hidden) return (
-    <div className="flex flex-col items-center justify-end h-full text-muted text-[12px]">
-      <div className="rounded-lg border border-dashed border-line px-3 py-2">{m.name} 的角色已隱藏</div>
-    </div>
-  )
   return (
-    <motion.div initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: .15 + i * .12, duration: .6, ease: [.2, .7, .2, 1] }}
-      className="relative flex flex-col items-center group">
-      {/* 光暈：發言或工作時高亮 */}
-      <div className={cn('absolute bottom-[150px] w-[220px] h-[220px] rounded-full blur-3xl transition-opacity duration-700', active ? 'opacity-60' : 'opacity-20')} style={{ background: m.palette.primary }} />
-      <button onClick={() => openChat(m.id)} className="relative z-10 outline-none focus-visible:ring-2 ring-gold/50 rounded-xl" aria-label={`開啟 ${m.name} 對話`}>
-        <div className={cn('relative h-[300px] xl:h-[330px] transition-transform duration-500 group-hover:-translate-y-1.5', m.live2d.animationsEnabled && 'anim-breathe')}
-          style={{ animationDelay: `${i * -2}s`, transform: `scale(${m.live2d.scale})`, transformOrigin: 'bottom center' }}>
-          {(m.customPortrait ?? m.portraits.full) ? (
-            <img src={m.customPortrait ?? m.portraits.full} alt={`${m.name} 全身立繪`} draggable={false}
-              className={cn('portrait-img portrait-station h-full w-auto mx-auto select-none', m.state === 'offline' && 'grayscale opacity-60', m.state === 'waiting_quota' && 'opacity-80')} />
-          ) : <Portrait member={m} variant="full" framed={false} className="h-full w-full" />}
+    <article data-reveal="tilt" data-reveal-delay={i * .12} className="relative group">
+      <div className="absolute -inset-px poly-cut" style={{ background: `linear-gradient(135deg, ${m.palette.primary}, transparent 45%, ${m.palette.accent}88)` }} />
+      <div className="relative poly-cut bg-surface p-4 pl-[108px] min-h-[188px] overflow-hidden">
+        {/* 頭像以菱形裁切，跨越卡片邊界 */}
+        <div className="absolute left-3 top-4 w-[84px] h-[84px] poly-hex overflow-hidden transition-transform duration-700 group-hover:rotate-[8deg]" style={{ background: m.palette.primary }}>
+          <Portrait member={m} variant="avatar" framed={false} className="absolute inset-[3px] poly-hex" />
         </div>
-        <span className="absolute top-2 right-0 translate-x-1/2 opacity-0 group-hover:opacity-100 transition chip bg-surface border-gold/60 text-ink"><MessageCircle size={11} />對話</span>
-      </button>
-      <Desk color={m.palette.primary} />
-      {/* 名牌 */}
-      <div className="relative z-10 -mt-2 w-[min(100%,250px)] card card-ornament px-3.5 py-3 text-left">
-        <div className="flex items-center justify-between">
+        <div className="absolute left-3 top-[100px] w-[84px] text-center font-display text-[34px] leading-none text-outline-ink select-none">0{i + 1}</div>
+        <span className="absolute right-0 top-0 w-24 h-24 poly-tri opacity-[.12] rotate-180" style={{ background: m.palette.primary }} />
+        <div className="flex items-start justify-between gap-2">
           <div>
-            <div className="font-display italic text-[12px] leading-none" style={{ color: m.palette.deep === '#1E2622' ? undefined : undefined }}>{m.codename}</div>
-            <Link to={`/team/${m.id}`} className="font-serif text-[16px] hover:text-gold transition">{m.name}</Link>
+            <div className="font-display italic text-[12px] leading-none text-gold">{m.codename}</div>
+            <Link to={`/team/${m.id}`} className="font-serif text-[18px] hover:text-gold transition">{m.name}</Link>
+            <div className="text-[11px] text-muted truncate flex items-center gap-2">{m.model}<span className="flex items-center gap-1 text-ink whitespace-nowrap"><StateDot state={m.state} />{STATE_LABEL[m.state]}</span></div>
           </div>
-          <span className="flex items-center gap-1.5 text-[11.5px]"><StateDot state={m.state} />{STATE_LABEL[m.state]}</span>
         </div>
-        <div className="text-[11px] text-muted truncate">{m.model}</div>
         <div className="hairline my-2" />
         <div className="text-[12px] truncate" title={t?.title}>{t ? t.title : <span className="text-muted">無進行中任務</span>}</div>
         {quotaReadable(m) && first ? (
@@ -69,12 +52,13 @@ function Station({ m, i }: { m: Member; i: number }) {
             <div className="flex justify-between text-[10.5px] text-muted mt-1"><span>恢復 {countdown(first.resetAt, now)}</span>{m.quota.source === 'demo' && <span className="text-lav">示範資料</span>}</div>
           </div>
         ) : <div className="mt-2 flex justify-between items-center text-[11px] text-muted">額度<SourceBadge source={m.quota.source} /></div>}
-        <div className="grid grid-cols-2 gap-2 mt-2 text-[11px]">
-          <div className="rounded-md bg-ink/[.04] px-2 py-1"><span className="text-muted">待處理子任務</span><div className="font-display text-[16px] leading-none mt-0.5">{m.pendingSubtasks}</div></div>
-          <div className="rounded-md bg-ink/[.04] px-2 py-1"><span className="text-muted">今日完成</span><div className="font-display text-[16px] leading-none mt-0.5">{m.completedToday}</div></div>
+        <div className="flex items-end gap-4 mt-2.5 -ml-[96px] pl-1 text-[11px] whitespace-nowrap">
+          <span className="text-muted flex flex-col leading-tight">待處理子任務<b className="font-display text-[20px] font-normal text-ink tabular-nums" data-count>{m.pendingSubtasks}</b></span>
+          <span className="text-muted flex flex-col leading-tight">今日完成<b className="font-display text-[20px] font-normal text-ink tabular-nums" data-count>{m.completedToday}</b></span>
+          <button className="btn h-7 text-[12px] ml-auto" onClick={() => openChat(m.id)}><MessageCircle size={12} />對話</button>
         </div>
       </div>
-    </motion.div>
+    </article>
   )
 }
 
@@ -142,11 +126,6 @@ export default function Dashboard() {
   const [cmd, setCmd] = useState('')
   useEffect(() => localStorage.setItem('astral:bento', JSON.stringify(order)), [order])
 
-  useLayoutEffect(() => {
-    if (ui.reducedMotion || !rootRef.current) return
-    const ctx = gsap.context(() => { gsap.from('[data-bento]', { y: 18, opacity: 0, duration: .6, stagger: .06, ease: 'power3.out', delay: .2 }) }, rootRef)
-    return () => ctx.revert()
-  }, [ui.viewMode]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const core = members.filter((m) => !m.isPlaceholder && !m.isLocal)
   const extra = members.filter((m) => m.isPlaceholder || m.isLocal)
@@ -197,7 +176,7 @@ export default function Dashboard() {
           {[{ k: '執行中', v: counts.running, i: Sparkles }, { k: '已完成', v: counts.done, i: CheckCircle2 }, { k: '審查中', v: counts.review, i: UserCheck }, { k: '等待中', v: counts.waiting, i: Hourglass }].map((x) => (
             <div key={x.k} className="rounded-xl border border-line/60 px-3 py-2.5">
               <div className="flex items-center gap-1.5 text-[11.5px] text-muted"><x.i size={13} />{x.k}</div>
-              <div className="font-display text-[30px] leading-none mt-1 tabular-nums">{x.v}</div>
+              <div className="font-display text-[30px] leading-none mt-1 tabular-nums" data-count>{x.v}</div>
             </div>
           ))}
         </div>
@@ -304,20 +283,13 @@ export default function Dashboard() {
       </div>
 
       {ui.viewMode === 'immersive' ? (
-        <section className="relative card overflow-hidden mb-6 pt-6 pb-5 px-4" aria-label="虛擬工作室">
-          <div className="absolute inset-0 opacity-90"><StudioBackdrop /></div>
-          <div className="absolute top-4 left-5 z-10">
-            <div className="eyebrow">The Atelier</div>
-            <div className="font-serif text-[15px]">星象事務所・三席工作站</div>
-          </div>
-          <div className="absolute top-4 right-5 z-10 flex items-center gap-2">
-            <span className="chip bg-surface/80" title="目前為靜態角色設定圖，Live2D 模型尚未載入">靜態立繪・Live2D 預留</span>
-          </div>
-          <div className="relative z-10 grid grid-cols-1 sm:grid-cols-3 gap-4 xl:gap-10 max-w-[1100px] mx-auto mt-10">
-            {core.map((m, i) => <Station key={m.id} m={m} i={i} />)}
+        <>
+          <AstralStage members={members} />
+          <div className="grid gap-4 md:grid-cols-3 mb-6">
+            {(['gemini', 'gpt', 'claude'].map((id) => core.find((m) => m.id === id)).filter(Boolean) as Member[]).map((m, i) => <Dossier key={m.id} m={m} i={i} />)}
           </div>
           {extra.length > 0 && (
-            <div className="relative z-10 mt-4 flex flex-wrap justify-center gap-2">
+            <div className="mb-8 flex flex-wrap justify-center gap-2" data-reveal="up">
               {extra.map((m) => (
                 <button key={m.id} onClick={() => nav(`/team/${m.id}`)} className="flex items-center gap-2 rounded-full border border-line bg-surface/90 pl-1 pr-3 h-9 text-[12.5px] hover:border-gold transition">
                   <Avatar member={m} size={28} />{m.name}・{m.codename}<span className="chip h-5 border-berry/60 text-berry">{m.cliStatus === 'pending' ? '待串接' : STATE_LABEL[m.state]}</span>
@@ -325,9 +297,14 @@ export default function Dashboard() {
               ))}
             </div>
           )}
-        </section>
+        </>
       ) : <div className="mb-6"><CompactTeam members={members} /></div>}
 
+      <div className="relative flex items-end gap-4 mb-4 mt-2" data-reveal="clip">
+        <span className="font-display text-[64px] leading-none text-outline select-none">II</span>
+        <div className="pb-2"><div className="eyebrow">Ledger of the day</div><h2 className="font-serif text-[20px]">今日事務總覽</h2></div>
+        <div className="flex-1 hairline mb-4" />
+      </div>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(270px,1fr))] grid-flow-dense gap-4 md:gap-5">
         {order.map((id) => blocks[id])}
       </div>

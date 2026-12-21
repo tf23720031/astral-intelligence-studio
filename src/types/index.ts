@@ -79,7 +79,7 @@ export interface Member {
   loginStatus: 'logged_in' | 'logged_out' | 'unknown' | 'pending'
   cliStatus: 'connected' | 'disconnected' | 'pending' | 'error'
   quota: QuotaInfo
-  portraits: { full?: string; bust?: string; chibi?: string; avatar?: string; sheet?: string }
+  portraits: { full?: string; bust?: string; chibi?: string; avatar?: string; sheet?: string; cutout?: string }
   customPortrait?: string       // 使用者上傳替換（dataURL）
   live2d: Live2DConfig
   isPlaceholder?: boolean

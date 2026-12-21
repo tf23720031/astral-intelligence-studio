@@ -15,7 +15,7 @@ import { MOTION_MAP } from '../services/live2d'
 import { cn, fmtDateTime, relTime } from '../lib/utils'
 import { taskProgress } from '../lib/progress'
 
-type View = 'full' | 'bust' | 'chibi' | 'sheet'
+type View = 'full' | 'cutout' | 'bust' | 'chibi' | 'sheet'
 
 function Stage({ m }: { m: Member }) {
   const { updateMember, notify } = useStudio()
@@ -38,7 +38,7 @@ function Stage({ m }: { m: Member }) {
   return (
     <div className="card card-ornament overflow-hidden">
       <div className="flex items-center justify-between px-4 pt-4">
-        <Segmented size="sm" value={view} onChange={setView} options={[{ id: 'full', label: '全身' }, { id: 'bust', label: '半身' }, { id: 'chibi', label: 'Q 版' }, { id: 'sheet', label: '設定圖' }]} />
+        <Segmented size="sm" value={view} onChange={setView} options={[{ id: 'full', label: '全身' }, ...(m.portraits.cutout ? [{ id: 'cutout' as const, label: '去背' }] : []), { id: 'bust', label: '半身' }, { id: 'chibi', label: 'Q 版' }, { id: 'sheet', label: '設定圖' }]} />
         <span className="chip" title="目前使用靜態角色設定圖">靜態立繪</span>
       </div>
       <div ref={box} className="relative h-[520px] mt-3 mx-4 rounded-xl overflow-hidden border border-line/60" style={{ background: `radial-gradient(90% 70% at 50% 30%, ${m.palette.primary}30, transparent 70%)` }}>
@@ -118,8 +118,19 @@ export default function MemberDetail() {
       <div className="grid lg:grid-cols-[340px_1fr] 2xl:grid-cols-[400px_1fr] gap-6">
         <div className="space-y-4"><Stage m={m} /></div>
         <div className="min-w-0">
-          <div className="card card-ornament p-6 mb-5" style={{ background: `linear-gradient(110deg, ${m.palette.primary}1c, transparent 50%), rgb(var(--surface))` }}>
-            <div className="flex flex-wrap items-start justify-between gap-4">
+          <div className="card card-ornament p-6 mb-5 overflow-hidden" data-parallax-root style={{ background: `linear-gradient(110deg, ${m.palette.primary}1c, transparent 50%), rgb(var(--surface))` }}>
+            {/* 半身原畫以多邊形斜切嵌入，搭配描邊大字與 Q 版貼紙 */}
+            <div className="absolute right-0 top-0 bottom-0 w-[46%] hidden md:block pointer-events-none" aria-hidden>
+              <div className="absolute inset-0 poly-shard-b anim-morph overflow-hidden" style={{ background: m.palette.deep }}>
+                {(m.customPortrait ?? m.portraits.bust) && <img src={m.customPortrait ?? m.portraits.bust} alt="" className="w-full h-full object-cover object-top opacity-90" data-parallax="-.15" />}
+                <div className="absolute inset-0" style={{ background: `linear-gradient(90deg, rgb(var(--surface)) 0%, rgb(var(--surface) / .55) 30%, transparent 70%)` }} />
+              </div>
+              <span className="absolute right-6 top-6 w-10 h-10 poly-diamond anim-float-r" style={{ background: m.palette.primary }} />
+              <span className="absolute right-20 bottom-8 w-5 h-5 poly-tri anim-float-r" style={{ background: m.palette.accent, animationDelay: '-2s' }} />
+              {m.portraits.chibi && <img src={m.portraits.chibi} alt="" className="absolute right-3 bottom-3 w-[76px] anim-wobble drop-shadow-[0_6px_8px_rgba(0,0,0,.3)]" />}
+            </div>
+            <div className="absolute left-4 -bottom-8 font-display text-[110px] leading-none text-outline-ink select-none pointer-events-none whitespace-nowrap" data-parallax=".2" aria-hidden>{m.codename}</div>
+            <div className="relative flex flex-wrap items-start justify-between gap-4 md:pr-[40%]">
               <div>
                 <div className="eyebrow">{m.codename}・Employee file</div>
                 <h1 className="font-serif text-[32px] leading-tight">{m.name}</h1>
@@ -142,9 +153,9 @@ export default function MemberDetail() {
                 </div>
               </div>
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mt-5">
+            <div className="relative grid grid-cols-2 2xl:grid-cols-4 gap-3 mt-5 md:mr-[42%]">
               {[['今日完成', m.completedToday], ['待處理子任務', m.pendingSubtasks], ['今日工作時間', `${Math.floor(m.workMinutesToday / 60)}h ${m.workMinutesToday % 60}m`], ['指派任務', mine.length]].map(([k, v]) => (
-                <div key={k as string} className="rounded-xl border border-line/60 px-3 py-2.5 bg-surface/70"><div className="label">{k}</div><div className="font-display text-[24px] leading-none mt-1">{v}</div></div>
+                <div key={k as string} className="poly-cut-sm border border-line/60 px-3 py-2.5 bg-surface/85 backdrop-blur-sm"><div className="label">{k}</div><div className="font-display text-[24px] leading-none mt-1" {...(typeof v === 'number' ? { 'data-count': true } : {})}>{v}</div></div>
               ))}
             </div>
           </div>

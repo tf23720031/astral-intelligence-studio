@@ -38,7 +38,7 @@ export const DEMO_MEMBERS: Member[] = [
         { id: 'gpt-wk', label: '每週額度', period: 'weekly', periodHours: 168, modelGroup: 'Codex 全模型', remainingPct: 71, resetAt: iso(3 * D + 5 * H) },
       ],
     },
-    portraits: { full: '/characters/gpt-full.webp', bust: '/characters/gpt-bust.webp', chibi: '/characters/gpt-chibi.webp', avatar: '/characters/gpt-avatar.webp', sheet: '/characters/gpt-sheet.webp' },
+    portraits: { full: '/characters/gpt-full.webp', bust: '/characters/gpt-bust.webp', chibi: '/characters/gpt-chibi.webp', avatar: '/characters/gpt-avatar.webp', sheet: '/characters/gpt-sheet.webp', cutout: '/characters/gpt-cutout.webp' },
     live2d: live2d(), companion: '機械兔子',
   },
   {
@@ -60,7 +60,7 @@ export const DEMO_MEMBERS: Member[] = [
         { id: 'gem-flash', label: '每日請求額度', period: 'daily', periodHours: 24, modelGroup: 'Flash 模型群組', remainingPct: 86, resetAt: iso(7 * H + 40) },
       ],
     },
-    portraits: { full: '/characters/gemini-full.webp', bust: '/characters/gemini-bust.webp', chibi: '/characters/gemini-chibi.webp', avatar: '/characters/gemini-avatar.webp', sheet: '/characters/gemini-sheet.webp' },
+    portraits: { full: '/characters/gemini-full.webp', bust: '/characters/gemini-bust.webp', chibi: '/characters/gemini-chibi.webp', avatar: '/characters/gemini-avatar.webp', sheet: '/characters/gemini-sheet.webp', cutout: '/characters/gemini-cutout.webp' },
     live2d: live2d(), companion: '星軌法杖',
   },
   {
@@ -83,7 +83,7 @@ export const DEMO_MEMBERS: Member[] = [
         { id: 'cl-wk-opus', label: '每週額度', period: 'weekly', periodHours: 168, modelGroup: 'Opus 系列', remainingPct: 41, resetAt: iso(4 * D + 2 * H) },
       ],
     },
-    portraits: { full: '/characters/claude-full.webp', bust: '/characters/claude-bust.webp', chibi: '/characters/claude-chibi.webp', avatar: '/characters/claude-avatar.webp', sheet: '/characters/claude-sheet.webp' },
+    portraits: { full: '/characters/claude-full.webp', bust: '/characters/claude-bust.webp', chibi: '/characters/claude-chibi.webp', avatar: '/characters/claude-avatar.webp', sheet: '/characters/claude-sheet.webp', cutout: '/characters/claude-cutout.webp' },
     live2d: live2d(), companion: '機械狐狸',
   },
   {

@@ -6,6 +6,7 @@ import { useTransient } from './store/useTransient'
 import { useSimulator } from './services/simulator'
 import { ActivityPanel, CommandSearch, PageTransition, Sidebar, Topbar } from './components/Layout'
 import { Starfield } from './components/Starfield'
+import { ScrollFX } from './components/ScrollFX'
 import { TaskEditor } from './components/TaskEditor'
 import { ChatDrawer, Celebration } from './components/ChatDrawer'
 import { Skeleton } from './components/ui'
@@ -47,6 +48,7 @@ function Shell() {
     <MotionConfig reducedMotion={ui.reducedMotion ? 'always' : 'never'}>
       <div className="paper-grain relative flex min-h-screen">
         <Starfield />
+        <ScrollFX />
         <Sidebar mobileOpen={mobileNav} onClose={() => setMobileNav(false)} />
         <div className="relative z-10 flex-1 min-w-0 flex flex-col">
           <Topbar onMenu={() => setMobileNav(true)} />

@@ -48,13 +48,17 @@ export function SectionTitle({ eyebrow, title, action, className }: { eyebrow?: 
 
 export function PageHeader({ eyebrow, title, desc, actions }: { eyebrow: string; title: string; desc?: string; actions?: ReactNode }) {
   return (
-    <header className="flex flex-wrap items-end justify-between gap-4 mb-6">
-      <div>
-        <div className="eyebrow mb-1">{eyebrow}</div>
-        <h1 className="font-serif text-[26px] md:text-[30px] tracking-wide leading-tight">{title}</h1>
-        {desc && <p className="text-muted text-[13px] mt-1.5 max-w-2xl leading-relaxed">{desc}</p>}
+    <header className="relative flex flex-wrap items-end justify-between gap-4 mb-7 pt-2" data-parallax-root>
+      {/* 描邊英文大字與漂浮多邊形（裝飾） */}
+      <div className="absolute -top-4 right-0 font-display italic text-[clamp(48px,7vw,104px)] leading-none text-outline opacity-60 select-none pointer-events-none whitespace-nowrap hidden md:block" data-parallax=".35" aria-hidden>{eyebrow}</div>
+      <span className="absolute right-[18%] -top-1 w-4 h-4 poly-diamond bg-gold/60 anim-float-r pointer-events-none" aria-hidden />
+      <span className="absolute right-[30%] top-8 w-2.5 h-2.5 poly-tri bg-lav anim-float-r pointer-events-none" style={{ animationDelay: '-3s' }} aria-hidden />
+      <div className="relative">
+        <div className="flex items-center gap-2 mb-1"><span className="w-6 h-px bg-gold" /><span className="eyebrow">{eyebrow}</span></div>
+        <h1 className="font-serif text-[26px] md:text-[32px] tracking-wide leading-tight" data-reveal="clip">{title}</h1>
+        {desc && <p className="text-muted text-[13px] mt-1.5 max-w-2xl leading-relaxed" data-reveal="up" data-reveal-delay=".1">{desc}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="relative flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
 }

@@ -316,7 +316,13 @@ export const useStudio = create<StudioState>()(
     {
       name: 'astral-studio:v1',
       storage: createJSONStorage(() => localStorage),
-      version: 1,
+      version: 2,
+      // v2：角色素材更新（新增去背立繪），以內建素材路徑覆蓋舊資料，保留使用者自訂形象
+      migrate: (persisted, from) => {
+        const st = persisted as StudioState
+        if (from < 2 && st?.members) st.members = st.members.map((m) => { const d = DEMO_MEMBERS.find((x) => x.id === m.id); return d ? { ...m, portraits: d.portraits } : m })
+        return st
+      },
     },
   ),
 )

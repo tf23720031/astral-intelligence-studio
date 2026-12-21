@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { ArrowUpRight, Cpu, MessageCircle, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,6 +9,7 @@ import { Confirm, Field, Modal, PageHeader, SourceBadge, StateDot, Toggle } from
 import { QuotaCompact } from '../components/QuotaPanel'
 import { STATE_LABEL } from '../lib/labels'
 import { uid } from '../data/mock'
+import { cn } from '../lib/utils'
 
 const PALETTES = [
   { primary: '#A7B8A0', deep: '#3D4A3A', accent: '#DCE3D6' }, { primary: '#B9A6CF', deep: '#4A3D5C', accent: '#E4DCEC' },
@@ -68,20 +68,36 @@ export default function Team() {
     <div>
       <PageHeader eyebrow="The Ensemble" title="AI 團隊" desc="每位成員都是事務所的虛擬員工：擁有自己的職務、個性、權限與額度。點擊卡片進入員工檔案。"
         actions={<button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={14} />新增成員</button>} />
-      <div className="grid gap-5 grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
+      <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
         {members.map((m, i) => {
           const t = tasks.find((x) => x.id === m.currentTaskId)
           return (
-            <motion.article key={m.id} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: i * .07 }}
-              className="card card-ornament overflow-hidden group flex flex-col">
-              <Link to={`/team/${m.id}`} className="relative block h-[260px] overflow-hidden" style={{ background: `linear-gradient(170deg, ${m.palette.primary}26, transparent 65%)` }}>
-                <Portrait member={m} variant="bust" framed={false} className="absolute inset-0 transition-transform duration-700 group-hover:scale-[1.03]" imgClassName={!m.enabled ? 'grayscale' : ''} />
-                <div className="absolute left-4 top-4 chip bg-surface/85"><StateDot state={m.state} />{STATE_LABEL[m.state]}</div>
-                {m.cliStatus === 'pending' && <div className="absolute right-4 top-4 chip bg-surface/85 border-berry/60 text-berry">待串接</div>}
-                {m.isLocal && <div className="absolute right-4 top-4 chip bg-surface/85"><Cpu size={11} />本地模型</div>}
-                <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-surface to-transparent" />
+            <article key={m.id} data-reveal="tilt" data-reveal-delay={(i % 4) * .1}
+              className="card group flex flex-col overflow-visible mt-6">
+              <Link to={`/team/${m.id}`} className="relative block h-[300px] -mt-10" aria-label={`${m.name} 員工檔案`}>
+                {/* 多邊形碎片背板 */}
+                <div className={cn('absolute inset-x-3 top-10 bottom-0 overflow-hidden transition-[clip-path] duration-700', i % 2 ? 'poly-shard-b' : 'poly-shard-a')}
+                  style={{ background: `linear-gradient(165deg, ${m.palette.primary}, ${m.palette.deep})` }}>
+                  {m.portraits.full && <img src={m.portraits.full} alt="" aria-hidden draggable={false} className="w-full h-full object-cover opacity-40 mix-blend-luminosity scale-110 transition-transform duration-[1.2s] group-hover:scale-125" />}
+                  <div className="absolute inset-0 grid-lines opacity-60" />
+                  <span className="absolute left-4 bottom-10 font-display text-[72px] leading-none text-white/30 select-none">0{i + 1}</span>
+                </div>
+                {/* 去背立繪突破框線；無去背素材時以半身像呈現 */}
+                {m.portraits.cutout && !m.customPortrait ? (
+                  <img src={m.portraits.cutout} alt={`${m.name} 立繪`} draggable={false}
+                    className={cn('absolute left-1/2 -translate-x-1/2 bottom-0 h-[100%] w-auto object-contain cutout-shadow hover-pop select-none', !m.enabled && 'grayscale')} />
+                ) : (
+                  <div className="absolute inset-x-3 top-10 bottom-0 poly-shard-a overflow-hidden">
+                    <Portrait member={m} variant="bust" framed={false} className="absolute inset-0 transition-transform duration-700 group-hover:scale-[1.04]" imgClassName={!m.enabled ? 'grayscale' : ''} />
+                  </div>
+                )}
+                {m.portraits.chibi && <img src={m.portraits.chibi} alt="" aria-hidden draggable={false} className="absolute right-2 bottom-3 w-[64px] anim-wobble drop-shadow-[0_6px_8px_rgba(0,0,0,.3)]" style={{ animationDelay: `${i * -.7}s` }} />}
+                <div className="absolute left-5 top-14 chip bg-surface/90"><StateDot state={m.state} />{STATE_LABEL[m.state]}</div>
+                {m.cliStatus === 'pending' && <div className="absolute right-5 top-14 chip bg-surface/90 border-berry/60 text-berry">待串接</div>}
+                {m.isLocal && <div className="absolute right-5 top-14 chip bg-surface/90"><Cpu size={11} />本地模型</div>}
+                <div className="absolute inset-x-0 bottom-0 h-16 bg-gradient-to-t from-surface to-transparent" />
               </Link>
-              <div className="px-5 pb-5 -mt-6 relative flex-1 flex flex-col">
+              <div className="px-5 pb-5 -mt-4 relative z-10 flex-1 flex flex-col">
                 <div className="eyebrow">{m.codename}</div>
                 <div className="flex items-center justify-between">
                   <Link to={`/team/${m.id}`} className="font-serif text-[20px] hover:text-gold transition">{m.name}</Link>
@@ -106,7 +122,7 @@ export default function Team() {
                 </div>
                 {m.quota.source !== 'demo' && <div className="mt-2"><SourceBadge source={m.quota.source} /></div>}
               </div>
-            </motion.article>
+            </article>
           )
         })}
       </div>

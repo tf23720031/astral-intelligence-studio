@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* ───────────── Design tokens ───────────── */
+:root {
+  --bg: 245 242 236;        /* 奶油白 #F5F2EC */
+  --surface: 251 249 245;
+  --raised: 255 254 251;
+  --ink: 37 37 45;          /* 古典深墨 #25252D */
+  --muted: 112 110 122;
+  --line: 198 197 206;      /* 銀霧灰 #C6C5CE */
+  --silver: 198 197 206;
+  --lav: 184 178 200;       /* 薰衣草灰紫 #B8B2C8 */
+  --gold: 188 161 124;      /* 香檳金 #BCA17C */
+  --danger: 176 82 82;
+  --ok: 98 140 118;
+  --warn: 184 140 74;
+  --shadow: 60 50 40;
+  --paper-grain: .045;
+  color-scheme: light;
+}
+.dark {
+  /* 夜間星象圖書館 */
+  --bg: 20 20 28;
+  --surface: 28 28 38;
+  --raised: 36 35 47;
+  --ink: 233 229 220;
+  --muted: 156 152 168;
+  --line: 66 65 82;
+  --silver: 150 149 165;
+  --lav: 152 144 178;
+  --gold: 207 182 141;
+  --danger: 214 120 120;
+  --ok: 132 186 158;
+  --warn: 214 172 104;
+  --shadow: 0 0 0;
+  --paper-grain: .06;
+  color-scheme: dark;
+}
+
+html, body, #root { height: 100%; }
+body {
+  @apply bg-bg text-ink font-sans antialiased;
+  font-feature-settings: "palt";
+  transition: background-color .5s ease, color .5s ease;
+}
+
+/* 紙張紋理 */
+.paper-grain::before {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 1;
+  opacity: var(--paper-grain);
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.2  0 0 0 .9 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  mix-blend-mode: multiply;
+}
+.dark .paper-grain::before { mix-blend-mode: screen; }
+
+@layer components {
+  .card {
+    @apply relative bg-surface border border-line/70 rounded-[14px] shadow-paper;
+  }
+  .card-ornament::after {
+    content: ""; position: absolute; inset: 5px; border-radius: 10px; pointer-events: none;
+    border: 1px solid rgb(var(--gold) / .22);
+  }
+  .eyebrow { @apply font-display italic text-[13px] tracking-wide text-gold; }
+  .label { @apply text-[11px] tracking-[.14em] uppercase text-muted; }
+  .h-title { @apply font-serif text-ink tracking-wide; }
+  .btn {
+    @apply inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-full border border-line px-3.5 h-8 text-[13px]
+      text-ink bg-raised/70 transition hover:border-gold hover:text-ink hover:bg-raised
+      focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-gold/50 disabled:opacity-40 disabled:pointer-events-none;
+  }
+  .btn-primary { @apply bg-ink text-bg border-ink hover:bg-ink/90 hover:text-bg; }
+  .btn-gold { @apply bg-gold/15 border-gold/60 text-ink hover:bg-gold/25; }
+  .btn-danger { @apply border-danger/50 text-danger hover:bg-danger/10 hover:border-danger; }
+  .btn-ghost { @apply border-transparent bg-transparent hover:bg-ink/5 hover:border-transparent; }
+  .btn-icon { @apply w-8 px-0; }
+  .input {
+    @apply w-full h-9 rounded-lg border border-line bg-raised/80 px-3 text-[13px] text-ink placeholder:text-muted/70
+      focus:outline-none focus:border-gold focus:ring-2 focus:ring-gold/20 transition;
+  }
+  textarea.input { @apply h-auto py-2 leading-relaxed; }
+  select.input { @apply pr-8; }
+  .chip { @apply inline-flex items-center gap-1 rounded-full border border-line/80 px-2 h-[22px] text-[11px] text-muted bg-raised/60 whitespace-nowrap; }
+  .hairline { background: linear-gradient(90deg, transparent, rgb(var(--gold) / .55), transparent); height: 1px; }
+  .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(var(--line)) transparent; }
+}
+
+::selection { background: rgb(var(--lav) / .45); }
+.scroll-thin::-webkit-scrollbar { width: 8px; height: 8px; }
+.scroll-thin::-webkit-scrollbar-thumb { background: rgb(var(--line)); border-radius: 8px; }
+
+/* 角色立繪：淺色模式融入紙張，深色模式以藏書票框呈現 */
+.portrait-img { mix-blend-mode: multiply; }
+.dark .portrait-frame { background: #F3EFE8; }
+.dark .portrait-img { mix-blend-mode: normal; }
+/* 深色模式：立繪以收藏版畫的形式呈現（奶油紙底 + 香檳金細框） */
+.dark .portrait-station { background: #F3EFE8; border-radius: 10px; padding: 6px; box-shadow: 0 0 0 1px rgb(var(--gold) / .7), 0 0 0 5px rgb(var(--bg)), 0 0 0 6px rgb(var(--gold) / .35), 0 20px 40px -20px #000; }
+
+/* 呼吸動畫（靜態立繪的輕微浮動，非 Live2D） */
+@keyframes breathe { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-3px) } }
+.anim-breathe { animation: breathe 6s ease-in-out infinite; }
+@keyframes orbit { to { transform: rotate(360deg) } }
+.anim-orbit { animation: orbit 60s linear infinite; }
+@keyframes pulse-dot { 0%,100% { opacity: 1 } 50% { opacity: .35 } }
+.anim-pulse { animation: pulse-dot 1.8s ease-in-out infinite; }
+@keyframes shimmer { 0% { background-position: -200% 0 } 100% { background-position: 200% 0 } }
+.skeleton { background: linear-gradient(90deg, rgb(var(--line)/.25), rgb(var(--line)/.55), rgb(var(--line)/.25)); background-size: 200% 100%; animation: shimmer 1.6s infinite; }
+
+.reduce-motion *, .reduce-motion *::before, .reduce-motion *::after {
+  animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .anim-breathe, .anim-orbit { animation: none; }
+}
+
+/* React Flow 主題覆寫 */
+.react-flow { --xy-background-color: transparent; }
+.react-flow__controls { box-shadow: none !important; border: 1px solid rgb(var(--line)); border-radius: 10px; overflow: hidden; }
+.react-flow__controls-button { background: rgb(var(--surface)) !important; border-bottom: 1px solid rgb(var(--line)) !important; fill: rgb(var(--ink)) !important; color: rgb(var(--ink)) !important; }
+.react-flow__minimap { background: rgb(var(--surface)) !important; border: 1px solid rgb(var(--line)); border-radius: 10px; }
+.react-flow__edge-path { stroke: rgb(var(--lav)); stroke-width: 1.4; }
+.react-flow__edge.selected .react-flow__edge-path { stroke: rgb(var(--gold)); }
+.react-flow__handle { width: 9px; height: 9px; background: rgb(var(--surface)); border: 1.5px solid rgb(var(--gold)); }
+.react-flow__selection { background: rgb(var(--gold) / .08); border: 1px dashed rgb(var(--gold)); }
+.react-flow__nodesselection-rect { background: rgb(var(--gold) / .06); border: 1px dashed rgb(var(--gold)); }
+.react-flow__attribution { display: none; }
+
+/* Markdown */
+.md h1, .md h2, .md h3 { font-family: "Noto Serif TC", serif; margin: .4em 0 .3em; }
+.md h3 { font-size: 14px; }
+.md p { margin: .3em 0; }
+.md ul { list-style: disc; padding-left: 1.2em; margin: .3em 0; }
+.md ol { list-style: decimal; padding-left: 1.4em; margin: .3em 0; }
+.md code { font-family: "JetBrains Mono", monospace; font-size: 12px; background: rgb(var(--ink)/.06); padding: 0 .3em; border-radius: 4px; }
+.md pre { background: #1E1E26; color: #E6E2D8; border-radius: 10px; padding: 10px 12px; overflow-x: auto; margin: .5em 0; font-size: 12px; }
+.md pre code { background: transparent; padding: 0; color: inherit; }
+.md blockquote { border-left: 2px solid rgb(var(--gold)); padding-left: .7em; color: rgb(var(--muted)); margin: .4em 0; }
+.md table { border-collapse: collapse; margin: .5em 0; font-size: 12px; }
+.md th, .md td { border: 1px solid rgb(var(--line)); padding: 3px 8px; }
+.md th { background: rgb(var(--ink)/.04); font-weight: 500; }
+.tok-k { color: #C9A2E0 } .tok-s { color: #A8D5B9 } .tok-c { color: #8A8796; font-style: italic } .tok-n { color: #E7C08B }

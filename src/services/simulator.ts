@@ -30,7 +30,7 @@ export function useSimulator() {
   useEffect(() => {
     const tick = () => {
       const s = useStudio.getState()
-      if (s.ui.paused || s.ui.emergency) return
+      if (s.ui.paused || s.ui.emergency || s.ui.liveMonitor) return
       const active = s.members.filter((m) => m.enabled && !m.dispatchPaused && ['working', 'thinking', 'researching'].includes(m.state))
       if (!active.length) return
       const m = active[Math.floor(Math.random() * active.length)]

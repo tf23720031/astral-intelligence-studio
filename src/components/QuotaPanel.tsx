@@ -19,22 +19,25 @@ export const lowestQuota = (m: Member) => {
 export function QuotaCompact({ member }: { member: Member }) {
   const now = useNow(1000)
   const readable = quotaReadable(member)
-  const first = member.quota.windows[0]
   const low = lowestQuota(member)
-  if (!readable || !first) {
+  if (!readable || !member.quota.windows.length) {
     return <div className="flex items-center justify-between text-[11.5px] text-muted"><span>額度</span><SourceBadge source={member.quota.source} /></div>
   }
   return (
-    <div className="space-y-1">
-      <div className="flex items-center justify-between text-[11.5px]">
-        <span className="text-muted">{first.label.replace(/（.*）/, '')}</span>
-        <span className="tabular-nums">{first.remainingPct}%<span className="text-muted"> 剩餘</span></span>
-      </div>
-      <Bar value={first.remainingPct} color={member.palette.primary} warn={low != null && low < member.quota.warnBelowPct} height={4} />
-      <div className="flex items-center justify-between text-[10.5px] text-muted">
-        <span>重置 {countdown(first.resetAt, now)}</span>
-        {member.quota.source === 'demo' && <span className="text-lav">示範</span>}
-      </div>
+    <div className="space-y-2">
+      {member.quota.windows.slice(0, 2).map((w) => (
+        <div key={w.id} className="space-y-1">
+          <div className="flex items-center justify-between text-[11.5px]">
+            <span className="text-muted truncate">{w.label}</span>
+            <span className="tabular-nums shrink-0">{w.remainingPct ?? '—'}%<span className="text-muted"> 剩餘</span></span>
+          </div>
+          <Bar value={w.remainingPct} color={member.palette.primary} warn={low != null && low < member.quota.warnBelowPct} height={4} />
+          <div className="flex items-center justify-between text-[10.5px] text-muted">
+            <span>重置 {countdown(w.resetAt, now)}</span>
+          </div>
+        </div>
+      ))}
+      <div className="flex items-center justify-between"><SourceBadge source={member.quota.source} />{member.quota.windows.length > 2 && <span className="text-[10px] text-muted">另有 {member.quota.windows.length - 2} 組・查看成員詳情</span>}</div>
     </div>
   )
 }
@@ -128,7 +131,7 @@ export function QuotaPanel({ member, showHistory = true }: { member: Member; sho
 
       <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
         <div className="flex items-center gap-4">
-          <Toggle checked={q.autoRefresh} onChange={(v) => setQ({ autoRefresh: v })} label="自動更新" disabled={!readable} />
+          <Toggle checked={q.autoRefresh} onChange={(v) => setQ({ autoRefresh: v })} label="自動更新" disabled={q.source === 'pending_integration' || member.isLocal} />
           <label className="flex items-center gap-1.5 text-[12px] text-muted">保留
             <input type="number" min={0} max={80} value={q.reservePct} onChange={(e) => setQ({ reservePct: Number(e.target.value) })} className="input h-7 w-14 px-2" />%
           </label>

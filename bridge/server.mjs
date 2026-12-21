@@ -1,0 +1,143 @@
+// Read-only local CLI monitoring bridge. No task execution, login, arbitrary shell command,
+// raw CLI response, account email, tokens, or billing endpoint is exposed to the browser.
+import http from 'node:http'
+import { spawn } from 'node:child_process'
+import { createInterface } from 'node:readline'
+import { readFile } from 'node:fs/promises'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { codexWindows, agyWindows } from './quotas.mjs'
+
+const PORT = Number(process.env.ASTRAL_BRIDGE_PORT || 7820)
+if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) throw new Error("Invalid loopback port")
+const HOST = '127.0.0.1'
+const TARGETS = ['codex-cli', 'claude-code-cli', 'antigravity-cli']
+const cache = new Map()
+const inflight = new Map()
+const fixed = {
+  'codex-version': ['codex', '--version'],
+  'codex-server': ['codex', 'app-server'],
+  'claude-version': ['claude', '--version'],
+  'claude-auth': ['claude', 'auth', 'status'],
+  'agy-version': ['agy', '--version'],
+  'agy-auth': ['agy', 'login', '--status'],
+  'agy-usage': ['agy', 'usage', '--json'],
+}
+function start(key) {
+  const [exe, ...args] = fixed[key]
+  // Only fixed internal tokens are passed to the shell on Windows, for npm .cmd shims.
+  return spawn(exe, args, { shell: process.platform === 'win32', windowsHide: true, stdio: ['pipe','pipe','pipe'], cwd: homedir() })
+}
+function command(key, timeout = 10000) {
+  return new Promise((resolve) => {
+    const proc = start(key)
+    let stdout = ''
+    let timedOut = false
+    const finish = (value) => { clearTimeout(timer); resolve(value) }
+    const timer = setTimeout(() => { timedOut = true; proc.kill(); finish({ code: null, stdout: '', timeout: true }) }, timeout)
+    proc.stdout.on('data', buf => {
+      stdout += buf.toString('utf8')
+      if (stdout.length > 256_000) { proc.kill(); finish({ code: null, stdout: '' }) }
+    })
+    proc.stderr.resume()
+    proc.stdin.on('error', () => finish({ code: null, stdout: '' }))
+    proc.on('error', err => finish({ code: null, stdout: '', missing: err.code === 'ENOENT' }))
+    proc.on('close', code => { if (!timedOut) finish({ code, stdout }) })
+    proc.stdin.end()
+  })
+}
+function parseJSON(text) { try { return JSON.parse(text) } catch { return null } }
+function versionText(text) { return text.trim().split(/\r?\n/)[0]?.slice(0, 100) || null }
+function base(installed, version = null) {
+  return { installed, version, login: 'unknown', plan: null, models: [], source: 'disconnected', windows: [], lastSyncAt: null, reason: '', canReadQuota: 'unknown', canExecute: 'no' }
+}
+const checkedAt = () => new Date().toISOString()
+function codexRead() {
+  return new Promise((resolve) => {
+    const proc = start('codex-server')
+    const rl = createInterface({ input: proc.stdout })
+    let account = null, ended = false
+    const send = msg => { if (!ended && !proc.stdin.destroyed) proc.stdin.write(JSON.stringify(msg) + '\n') }
+    const done = value => {
+      if (ended) return
+      ended = true; clearTimeout(timeout); rl.close(); proc.stdin.end(); proc.kill(); resolve(value)
+    }
+    const timeout = setTimeout(() => done({ account, failed: true }), 15000)
+    proc.stderr.resume()
+    proc.stdin.on('error', () => done({ account, failed: true }))
+    proc.on('error', () => done({ account, failed: true }))
+    proc.on('close', () => done({ account, failed: true }))
+    rl.on('line', line => {
+      if (line.length > 256_000) return done({ account, failed: true })
+      const msg = parseJSON(line)
+      if (msg?.id === 0) {
+        if (!msg.result) return done({ failed: true })
+        send({ method: 'initialized', params: {} })
+        send({ method: 'account/read', id: 1, params: { refreshToken: false } })
+      } else if (msg?.id === 1) {
+        if (!msg.result) return done({ failed: true })
+        account = msg.result.account || null
+        if (account?.type !== 'chatgpt') return done({ account, authChecked: true })
+        send({ method: 'account/rateLimits/read', id: 2 })
+      } else if (msg?.id === 2) {
+        done({ account, authChecked: true, quotas: msg.result })
+      }
+    })
+    send({ method: 'initialize', id: 0, params: { clientInfo: { name: 'astral_studio', title: 'Astral Intelligence Studio', version: '0.1.0' } } })
+  })
+}
+async function monitor(kind) {
+  const prefix = { 'codex-cli':'codex', 'claude-code-cli':'claude', 'antigravity-cli':'agy' }[kind]
+  const ver = await command(prefix + '-version', 5000)
+  if (ver.code !== 0) return { ...base(ver.missing ? false : null), reason: '無法偵測 CLI，請安裝官方 CLI 並確認 PATH。' }
+  const result = base(true, versionText(ver.stdout))
+  if (kind === 'codex-cli') {
+    const r = await codexRead()
+    if (!r.account && r.authChecked) return { ...result, login:'logged_out', source:'logged_out', reason:'請執行 codex login 使用 ChatGPT 帳號登入。' }
+    if (r.account?.type !== 'chatgpt') return { ...result, source:'unreadable', reason:'無法確認 ChatGPT 訂閱登入；不讀取 API Key 帳號額度。' }
+    const windows = codexWindows(r.quotas)
+    return { ...result, login:'logged_in', plan: typeof r.account.planType === 'string' ? 'ChatGPT ' + r.account.planType : null, source: windows.length?'live':'unreadable', windows, lastSyncAt: windows.length?checkedAt():null, canReadQuota:windows.length?'yes':'partial', reason:windows.length?'官方 Codex App Server 已回傳額度。':'Codex 未回傳可用的訂閱額度。' }
+  }
+  if (kind === 'claude-code-cli') {
+    const auth = await command('claude-auth')
+    const parsed = parseJSON(auth.stdout)
+    if (auth.code === 1 && parsed?.authMethod === 'none') return { ...result, login:'logged_out', source:'logged_out', reason:'請在 Claude Code 內執行 /login。' }
+    if (auth.code !== 0 || parsed?.authMethod !== 'claude.ai') return { ...result, source:'unreadable', reason:'尚未確認 Claude 訂閱登入（不讀取 API Key 帳號）。' }
+    let saved = null
+    try { saved = parseJSON(await readFile(join(homedir(), '.astral-studio', 'claude-quota.json'), 'utf8')) } catch {}
+    const at = Date.parse(saved?.at)
+    // Cached windows are never assumed replenished; drop expired/invalid items.
+    const windows = Array.isArray(saved?.windows) && Number.isFinite(at) && at <= Date.now() && Date.now()-at < 7*86400000
+      ? saved.windows.filter(w => /^live:claude:(five_hour|seven_day)$/.test(w?.id) && typeof w.remainingPct==='number' && w.remainingPct>=0 && w.remainingPct<=100 && Date.parse(w.resetAt)>Date.now()).map(w=>({id:w.id,label:w.id.endsWith('five_hour')?'5 小時額度':'每週額度',modelGroup:'Claude 帳號',period:w.id.endsWith('five_hour')?'rolling_hours':'weekly',periodHours:w.id.endsWith('five_hour')?5:168,remainingPct:w.remainingPct,resetAt:new Date(w.resetAt).toISOString()})) : []
+    return { ...result, login:'logged_in', plan: typeof parsed.subscriptionType === 'string' ? 'Claude ' + parsed.subscriptionType : null, source:windows.length?'cached':'unreadable', windows, lastSyncAt:windows.length?new Date(at).toISOString():null, canReadQuota:'partial', reason:windows.length?'最近一次 Claude Statusline 快取（非即時）。':'尚無有效 Statusline 快取，請依 README 設定，或使用 /usage 查詢。' }
+  }
+  const auth = await command('agy-auth')
+  if (auth.code === 1) return { ...result, login:'logged_out', source:'logged_out', reason:'未登入 Google 帳號，請執行 agy login。' }
+  if (auth.code !== 0) return { ...result, source:'unreadable', reason:'無法確認 Antigravity 登入狀態。' }
+  const usage = await command('agy-usage', 15000)
+  const windows = usage.code === 0 ? agyWindows(parseJSON(usage.stdout)) : []
+  return { ...result, login:'logged_in', source:windows.length?'live':'unreadable', windows, lastSyncAt:windows.length?checkedAt():null, canReadQuota:windows.length?'yes':'partial', reason:windows.length?'官方 agy usage --json 已回傳額度。':'無可辨識的百分比額度；請確認 agy >= 1.5.22 且使用 Google 訂閱帳號。' }
+}
+async function snapshot(kind) {
+  const prior = cache.get(kind)
+  if (prior && Date.now() - prior.at < 30000) return prior.result
+  if (inflight.has(kind)) return inflight.get(kind)
+  const p = monitor(kind).catch(() => ({ ...base(null), source:'unreadable', reason:'CLI 狀態查詢失敗。' })).then(result => {cache.set(kind,{at:Date.now(),result});return result}).finally(()=>inflight.delete(kind))
+  inflight.set(kind,p)
+  return p
+}
+function send(res, status, body) {
+  res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff' })
+  res.end(JSON.stringify(body))
+}
+const server = http.createServer(async (req,res) => {
+  // Vite proxies from the local app; reject non-local host and cross-site browser requests.
+  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin))) return send(res,403,{error:'Local access only'})
+  if (req.method !== 'GET') return send(res,405,{error:'Read-only bridge'})
+  if (req.url === '/api/bridge/health') return send(res,200,{service:'astral-bridge',version:1,mode:'quota-monitor-only'})
+  const match = /^\/api\/bridge\/status\/([a-z-]+)$/.exec(req.url || '')
+  if (!match || !TARGETS.includes(match[1])) return send(res,404,{error:'Unknown route'})
+  return send(res,200,await snapshot(match[1]))
+})
+server.listen(PORT,HOST,()=>console.log('Astral quota bridge: http://' + HOST + ':' + PORT + ' (read-only)'))
+server.on('error',err=>{console.error('Cannot start bridge: ' + err.code);process.exitCode=1})

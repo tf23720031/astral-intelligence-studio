@@ -4,6 +4,7 @@ import { MotionConfig } from 'framer-motion'
 import { useStudio } from './store/useStudio'
 import { useTransient } from './store/useTransient'
 import { useSimulator } from './services/simulator'
+import { useQuotaMonitor } from './services/monitor'
 import { ActivityPanel, CommandSearch, PageTransition, Sidebar, Topbar } from './components/Layout'
 import { Starfield } from './components/Starfield'
 import { ScrollFX } from './components/ScrollFX'
@@ -37,6 +38,7 @@ function Shell() {
   const [mobileNav, setMobileNav] = useState(false)
   const loc = useLocation()
   useSimulator()
+  useQuotaMonitor()
   useEffect(() => {
     document.documentElement.classList.toggle('dark', ui.theme === 'dark')
     document.documentElement.classList.toggle('reduce-motion', ui.reducedMotion)
@@ -52,6 +54,7 @@ function Shell() {
         <Sidebar mobileOpen={mobileNav} onClose={() => setMobileNav(false)} />
         <div className="relative z-10 flex-1 min-w-0 flex flex-col">
           <Topbar onMenu={() => setMobileNav(true)} />
+          {ui.liveMonitor && <div className="border-b border-line bg-raised/80 px-4 py-2 text-[12px] text-muted">真實額度監控模式 · 任務、對話、工作流與使用量歷史仍為示範；不會執行真實 CLI 任務。</div>}
           <main className={wide ? 'flex-1 p-4 md:p-6' : 'flex-1 p-4 md:p-7 xl:p-9 max-w-[1680px] w-full mx-auto'}>
             <Suspense fallback={<Loading />}>
               <PageTransition>

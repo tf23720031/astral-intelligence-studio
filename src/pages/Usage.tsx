@@ -103,7 +103,7 @@ export default function Usage() {
                 <div key={m.id} className="flex items-start gap-2.5">
                   <Avatar member={m} size={26} />
                   <div className="flex-1 text-[12.5px]">
-                    <div className="flex justify-between"><span>{m.name}</span>{!quotaReadable(m) && <SourceBadge source={m.quota.source} />}</div>
+                    <div className="flex justify-between"><span>{m.name}</span><SourceBadge source={m.quota.source} /></div>
                     {quotaReadable(m) && m.quota.windows.map((w) => <div key={w.id} className="flex justify-between text-[11.5px] text-muted"><span>{w.label}・{w.modelGroup}</span><span className="tabular-nums text-ink/80">{countdown(w.resetAt, now)}</span></div>)}
                   </div>
                 </div>
@@ -176,7 +176,7 @@ export default function Usage() {
           </ChartCard>
         </div>
       )}
-      <div className="flex items-start gap-2 text-[12px] text-muted mt-5"><Info size={13} className="mt-0.5 shrink-0" />所有數據為示範資料。ChatGPT 與 Codex 共用額度池，報表中只計算一次。</div>
+      <div className="flex items-start gap-2 text-[12px] text-muted mt-5"><Info size={13} className="mt-0.5 shrink-0" />歷史報表為示範資料；目前額度區塊依各成員顯示真實／快取／示範來源。ChatGPT 與 Codex 共用額度池，只計算一次。</div>
     </div>
   )
 }

@@ -105,12 +105,12 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
       <div className="flex-1 max-sm:hidden" />
 
-      <div className="hidden 2xl:flex items-center gap-2 h-8 rounded-full border border-line px-3 text-[12px] whitespace-nowrap" title="前端示範模式：尚未連接本機 Bridge，成員連線狀態為示範資料">
+      <div className="hidden 2xl:flex items-center gap-2 h-8 rounded-full border border-line px-3 text-[12px] whitespace-nowrap" title={ui.liveMonitor ? "連線數為本機 CLI 已登入狀態；任務仍為示範" : "前端示範模式：成員連線狀態為示範資料"}>
         <Wifi size={13} className="text-lav" />
-        <span className="text-muted">示範模式</span>
+        <span className="text-muted">{ui.liveMonitor ? "真實額度" : "示範模式"}</span>
         <span className="text-line">|</span>
         <span>{connected}/{members.length} 成員</span>
-        <span className="text-muted">· Bridge 未連線</span>
+        <span className="text-muted">· {ui.liveMonitor ? "任務示範" : "Bridge 未使用"}</span>
       </div>
 
       {ui.emergency ? (

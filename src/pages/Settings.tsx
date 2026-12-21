@@ -55,7 +55,7 @@ function AdapterCard({ a }: { a: AdapterInfo }) {
 
 export default function SettingsPage() {
   const s = useStudio()
-  const { ui, setUI, adapters, members, updateMember, resetDemo, notify, setMonitorMode } = s
+  const { ui, setUI, adapters, members, updateMember, resetDemo, notify } = s
   const [tab, setTab] = useState<Tab>('general')
   const [confirmReset, setConfirmReset] = useState(false)
   const imp = useRef<HTMLInputElement>(null)
@@ -78,7 +78,7 @@ export default function SettingsPage() {
   return (
     <div>
       <PageHeader eyebrow="Settings" title="系統設定" desc="外觀、CLI 連線、角色呈現與本機資料。" />
-      <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ id: 'general', label: '外觀與動效' }, { id: 'cli', label: 'CLI 連線設定' }, { id: 'live2d', label: '角色與 Live2D' }, { id: 'data', label: '本機資料' }, { id: 'arch', label: '系統架構' }]} />
+      <Tabs value={tab} onChange={setTab} className="mb-5" tabs={[{ id: 'general', label: '外觀與動效' }, { id: 'cli', label: 'CLI 連線設定' }, { id: 'live2d', label: '角色與 Live2D' }, { id: 'arch', label: '系統架構' }]} />
 
       {tab === 'general' && (
         <div className="grid lg:grid-cols-2 gap-5">
@@ -106,7 +106,7 @@ export default function SettingsPage() {
             <div>本應用使用各服務的<strong>官方帳號登入機制</strong>：不要求 API Key、不讀取或擷取瀏覽器 Cookie、不在前端儲存明文登入憑證。本機 Bridge 讀取官方 CLI 安裝、登入及額度狀態，並依使用者手動送出的聊天室訊息執行限制模式的文字對話；登入仍由官方 CLI 處理。</div>
           </div>
           <div className="card p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="font-serif text-[16px]">額度監控模式</div><p className="text-[12px] text-muted mt-1">真實模式不使用示範額度；AI 聊天室使用真實 CLI，任務看板仍為示範。</p></div><Toggle checked={ui.liveMonitor} onChange={setMonitorMode} label={ui.liveMonitor ? '真實額度' : '示範資料'} /></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="font-serif text-[16px]">額度監控模式</div><p className="text-[12px] text-muted mt-1">本機 Bridge 每 5 分鐘查詢官方 CLI，會議與任務及排程皆使用真實服務。</p></div><span className="chip text-ok">真實監控</span></div>
             <p className="text-[12px] text-muted">本機需在專案根目錄開啟兩個終端機：<code>npm run bridge</code> 與 <code>npm run dev</code>，再開啟 localhost:5173。每 5 分鐘更新已啟用自動更新的成員。</p>
             <p className="text-[12px] text-muted">Claude 的額度需要選用 README 的 Statusline 快取設定；若未設定或資料逾期，只顯示無法讀取。</p>
             <button className="btn" disabled={!ui.liveMonitor} onClick={() => void Promise.all(['codex-cli', 'claude-code-cli', 'antigravity-cli'].map(kind => s.syncAdapter(kind, true)))}><RefreshCw size={13} />更新所有額度</button>
@@ -172,7 +172,7 @@ export default function SettingsPage() {
 │                                            ▼               │
 │  本機 Bridge：Node.js（127.0.0.1:7820，額度＋獨立聊天）│
 │    ├─ CLI 狀態監控：codex ／ claude ／ agy          │
-│    ├─ GPT Dot：官方介面待確認                               │
+│    ├─ 本機持久化排程與記憶                               │
 │    ├─ 本地模型：HTTP 推論伺服器                              │
 │    ├─ 排程器：尚未整合背景執行                │
 │    └─ SQLite：預留，尚未整合                        │

@@ -7,6 +7,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useStudio } from '../store/useStudio'
+import { useRuntime } from '../services/studioRuntime'
 import { useTransient } from '../store/useTransient'
 import { cn, relTime } from '../lib/utils'
 import { STATE_LABEL } from '../lib/labels'
@@ -77,12 +78,14 @@ export function Sidebar({ mobileOpen, onClose }: { mobileOpen: boolean; onClose:
 }
 
 export function Topbar({ onMenu }: { onMenu: () => void }) {
-  const { ui, toggleTheme, pauseAll, emergencyStop, releaseEmergency, notifications, markRead, clearNotifications, members, setUI } = useStudio()
+  const { ui, toggleTheme,  notifications, members, setUI } = useStudio()
   const { openTaskEditor, setSearch } = useTransient()
   const [notifOpen, setNotifOpen] = useState(false)
   const [confirmStop, setConfirmStop] = useState(false)
   const unread = notifications.filter((n) => !n.read).length
   const nav = useNavigate()
+  const {online,action}=useRuntime()
+  const control=(b:Record<string,unknown>)=>void action(b).catch(e=>useStudio.getState().notify({title:'操作未成功',body:e.message,level:'error'}))
   const connected = members.filter((m) => m.cliStatus === 'connected').length
 
   useEffect(() => {
@@ -106,19 +109,19 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
       <div className="flex-1 max-sm:hidden" />
 
-      <div className="hidden 2xl:flex items-center gap-2 h-8 rounded-full border border-line px-3 text-[12px] whitespace-nowrap" title={ui.liveMonitor ? "連線數為本機 CLI 已登入狀態；聊天室是真實對話，任務看板仍為示範" : "前端示範模式：成員連線狀態為示範資料"}>
+      <div className="hidden 2xl:flex items-center gap-2 h-8 rounded-full border border-line px-3 text-[12px] whitespace-nowrap" title={ui.liveMonitor ? "連線數為本機 CLI 已登入狀態" : "前端示範模式：成員連線狀態為示範資料"}>
         <Wifi size={13} className="text-lav" />
         <span className="text-muted">{ui.liveMonitor ? "真實額度" : "示範模式"}</span>
         <span className="text-line">|</span>
         <span>{connected}/{members.length} 成員</span>
-        <span className="text-muted">· {ui.liveMonitor ? "任務示範" : "Bridge 未使用"}</span>
+        <span className="text-muted">· {online ? "背景服務" : "Bridge 未連線"}</span>
       </div>
 
       {ui.emergency ? (
-        <button className="btn btn-danger" onClick={releaseEmergency}><CircleStop size={14} />解除緊急停止</button>
+        <button className="btn btn-danger" onClick={()=>control({action:"control.release"})}><CircleStop size={14} />解除緊急停止</button>
       ) : (
         <>
-          <button className={cn('btn hidden sm:inline-flex', ui.paused && 'btn-gold')} onClick={() => pauseAll(!ui.paused)} title={ui.paused ? '恢復所有工作' : '暫停所有工作'}>
+          <button className={cn('btn hidden sm:inline-flex', ui.paused && 'btn-gold')} onClick={() => control({action:"control.pause",paused:!ui.paused})} title={ui.paused ? '恢復所有工作' : '暫停所有工作'}>
             {ui.paused ? <Play size={14} /> : <Pause size={14} />}<span className="hidden md:inline">{ui.paused ? '恢復工作' : '暫停全部'}</span>
           </button>
           <button className="btn btn-danger max-sm:w-8 max-sm:px-0" onClick={() => setConfirmStop(true)} title="緊急停止" aria-label="緊急停止"><CircleStop size={14} /><span className="hidden md:inline">緊急停止</span></button>
@@ -138,12 +141,12 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
                 className="absolute right-0 top-11 z-50 w-[340px] card card-ornament shadow-lift p-3">
                 <div className="flex items-center justify-between mb-2 px-1">
                   <div className="font-serif text-[14px]">通知中心</div>
-                  <div className="flex gap-1"><button className="btn btn-ghost h-7 text-[11.5px]" onClick={() => markRead()}>全部已讀</button><button className="btn btn-ghost h-7 text-[11.5px]" onClick={clearNotifications}>清空</button></div>
+                  <div className="flex gap-1"><button className="btn btn-ghost h-7 text-[11.5px]" onClick={()=>control({action:'notifications.read'})}>全部已讀</button><button className="btn btn-ghost h-7 text-[11.5px]" onClick={()=>control({action:'notifications.clear'})}>清空</button></div>
                 </div>
                 <div className="max-h-[380px] overflow-y-auto scroll-thin space-y-1">
                   {notifications.length === 0 && <div className="text-center text-muted text-[12.5px] py-8">目前沒有通知</div>}
                   {notifications.map((n) => (
-                    <button key={n.id} onClick={() => { markRead(n.id); if (n.link) nav(n.link); setNotifOpen(false) }}
+                    <button key={n.id} onClick={() => { control({action:"notifications.read",id:n.id}); if (n.link) nav(n.link); setNotifOpen(false) }}
                       className={cn('w-full text-left rounded-lg px-3 py-2 hover:bg-ink/[.04] transition', !n.read && 'bg-gold/[.07]')}>
                       <div className="flex items-center gap-2">
                         <span className={cn('w-1.5 h-1.5 rounded-full', { info: 'bg-lav', success: 'bg-ok', warning: 'bg-warn', error: 'bg-danger' }[n.level])} />
@@ -165,8 +168,8 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
       </button>
 
       <Confirm open={confirmStop} onClose={() => setConfirmStop(false)} title="執行緊急停止？" danger confirmText="立即停止"
-        body={<>將中止<strong>所有執行中任務</strong>並退回「待處理」，同時暫停所有工作。目前為前端模擬，不會影響實際 CLI 程序。</>}
-        onConfirm={emergencyStop} />
+        body={<>將停止所有執行中、排隊及待核准任務，並暫停後續排程；已產出檔案不會回復。</>}
+        onConfirm={()=>control({action:"control.stop"})} />
     </header>
   )
 }
@@ -211,7 +214,7 @@ export function ActivityPanel() {
           )
         })}
       </div>
-      {ui.paused && <div className="mx-3 mt-3 rounded-lg border border-gold/50 bg-gold/10 text-[12px] px-3 py-2">{ui.emergency ? '已緊急停止，所有執行中任務已中止。' : '所有工作已暫停，模擬事件不會產生。'}</div>}
+      {ui.paused && <div className="mx-3 mt-3 rounded-lg border border-gold/50 bg-gold/10 text-[12px] px-3 py-2">{ui.emergency ? '已送出緊急停止，不再派發新工作。' : '新任務已暫停，已開始的工作仍可能完成。'}</div>}
       <div className="flex-1 min-h-0 p-3"><LogStream compact className="h-full" /></div>
     </aside>
   )

@@ -28,7 +28,7 @@ test('three CLI chats run concurrently and independently; authenticated local re
   await write('agy',`if(process.argv.includes('--version'))console.log('1.6.1');else if(process.argv.includes('usage'))console.log(JSON.stringify({groups:[{remainingPercent:90,resetAt:2000000000}]}));else if(!process.argv.includes('login')){${read}text=JSON.parse(text).message.content;${getPrompt}console.log(JSON.stringify({event:'result',result:{status:'SUCCESS',response:'Gemini:'+response}}))},500)})}`)
   const port=await portFree()
   const base='http://127.0.0.1:'+port+'/api/bridge'
-  const child=spawn(process.execPath,['bridge/server.mjs'],{env:{...process.env,HOME:dir,ASTRAL_BRIDGE_PORT:String(port),PATH:bin+':'+process.env.PATH},stdio:'ignore'})
+  const child=spawn(process.execPath,['bridge/server.mjs'],{env:{...process.env,HOME:dir,ASTRAL_DATA_DIR:join(dir,'studio'),ASTRAL_BRIDGE_PORT:String(port),PATH:bin+':'+process.env.PATH},stdio:'ignore'})
   const payload=(text,id=randomUUID())=>({jobId:id,messages:[{role:'user',text}]})
   try{
     for(let i=0;i<50;i++){try{if((await fetch(base+'/health')).ok)break}catch{}await pause(100)}

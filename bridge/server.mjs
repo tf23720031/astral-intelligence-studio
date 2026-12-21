@@ -7,7 +7,11 @@ import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
-import { join } from 'node:path'
+import { join, resolve, extname, sep } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createReadStream } from 'node:fs'
+import { stat } from 'node:fs/promises'
+import { createStudio } from './studio.mjs'
 import { codexWindows, agyWindows } from './quotas.mjs'
 
 const PORT = Number(process.env.ASTRAL_BRIDGE_PORT || 7820)
@@ -126,7 +130,7 @@ async function snapshot(kind) {
   const prior = cache.get(kind)
   if (prior && Date.now() - prior.at < 30000) return prior.result
   if (inflight.has(kind)) return inflight.get(kind)
-  const p = monitor(kind).catch(() => ({ ...base(null), source:'unreadable', reason:'CLI 狀態查詢失敗。' })).then(result => {cache.set(kind,{at:Date.now(),result});return result}).finally(()=>inflight.delete(kind))
+  const p = monitor(kind).catch(() => ({ ...base(null), source:'unreadable', reason:'CLI 狀態查詢失敗。' })).then(result => {cache.set(kind,{at:Date.now(),result});studio.recordQuota(kind,result);return result}).finally(()=>inflight.delete(kind))
   inflight.set(kind,p)
   return p
 }
@@ -146,7 +150,7 @@ async function readChatBody(req) {
 }
 async function handleChat(req,res,kind,stop) {
   if (req.method !== 'POST') return send(res,405,{error:'Method not allowed'})
-  if (!req.headers.origin || req.headers['x-astral-chat-token'] !== chatToken) return send(res,403,{error:'Local conversation authorization required'})
+  if (req.headers['x-astral-chat-token'] !== chatToken) return send(res,403,{error:'Local conversation authorization required'})
   try {
     const raw = await readChatBody(req)
     if (stop) {
@@ -155,7 +159,8 @@ async function handleChat(req,res,kind,stop) {
       return send(res,200,{stopped:!!current && current.id===raw?.jobId})
     }
     const body = validateChat(raw)
-    if (chats.has(kind)) return send(res,409,{error:'這位 AI 正在回覆另一個對話。'})
+    if (studio.blocked()) return send(res,409,{error:'工作站已暫停。'})
+    if (studio.busy(kind) || chats.has(kind)) return send(res,409,{error:'這位 AI 正在回覆另一個對話。'})
     const controller = new AbortController()
     const current = {id:body.jobId,controller}
     chats.set(kind,current)
@@ -176,19 +181,45 @@ async function handleChat(req,res,kind,stop) {
     if (!res.destroyed) send(res,err instanceof ChatError ? err.status : 500,{error:err instanceof ChatError ? err.message : '對話服務發生錯誤。'})
   }
 }
+let studio;let background
+function openStudio(){return createStudio({
+  execute: async (kind,messages,signal,workspace) => { try { return await runChat(kind,messages,signal,workspace) } finally { cache.delete(kind); void snapshot(kind).catch(()=>{}) } },
+  probe:snapshot, available:kind=>!chats.has(kind), stopChats:()=>{for(const job of chats.values())job.controller.abort()}
+})}
+const refreshAll=()=>{for(const kind of TARGETS)void snapshot(kind).catch(()=>{})}
+const distRoot=fileURLToPath(new URL('../dist/',import.meta.url))
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ico':'image/x-icon'}
+async function staticUI(req,res) {
+  let pathname;try{pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname)}catch{return send(res,400,{error:'Bad path'})}
+  let file=resolve(distRoot,'.'+pathname)
+  if(!file.startsWith(resolve(distRoot)+sep)&&file!==resolve(distRoot))return send(res,403,{error:'Forbidden'})
+  try{if(!(await stat(file)).isFile())file=join(distRoot,'index.html')}catch{if(extname(pathname))return send(res,404,{error:'Not found'});file=join(distRoot,'index.html')}
+  try{const info=await stat(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':info.size,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'"});const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res)}catch{return send(res,503,{error:'Run npm run build first'})}
+}
 const server = http.createServer(async (req,res) => {
   // Vite proxies from the local app; reject non-local host and cross-site browser requests.
   if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin))) return send(res,403,{error:'Local access only'})
+  if(req.method==='GET'&&!req.url.startsWith('/api/')&&process.env.ASTRAL_SERVE_UI==='1')return staticUI(req,res)
   if (req.method === 'GET' && req.url === '/api/bridge/chat/session') return send(res,200,{token:chatToken})
+  if (req.url === '/api/bridge/studio') {
+    if (req.headers['x-astral-chat-token'] !== chatToken) return send(res,403,{error:'Local authorization required'})
+    if(req.method==='GET')return send(res,200,studio.snapshot())
+    if(req.method==='POST'){
+      try{return send(res,200,studio.action(await readChatBody(req)))}catch(err){return send(res,err instanceof ChatError?err.status:500,{error:err instanceof ChatError?err.message:'本機儲存或執行服務發生錯誤。'})}
+    }
+    return send(res,405,{error:'Method not allowed'})
+  }
   const chatRoute = /^\/api\/bridge\/chat\/([a-z-]+)(\/stop)?$/.exec(req.url || '')
   if (chatRoute && TARGETS.includes(chatRoute[1])) return handleChat(req,res,chatRoute[1],!!chatRoute[2])
   if (req.method !== 'GET') return send(res,405,{error:'Method not allowed'})
-  if (req.url === '/api/bridge/health') return send(res,200,{service:'astral-bridge',version:2,mode:'quota-monitor-and-chat'})
+  if (req.url === '/api/bridge/health') return send(res,200,{service:'astral-bridge',version:3,mode:'quota-monitor-and-chat'})
   const match = /^\/api\/bridge\/status\/([a-z-]+)$/.exec(req.url || '')
   if (!match || !TARGETS.includes(match[1])) return send(res,404,{error:'Unknown route'})
-  return send(res,200,await snapshot(match[1]))
+  const status=await snapshot(match[1]);return send(res,200,{...status,canExecute:status.login==='logged_in'?'yes':'no'})
 })
-server.listen(PORT,HOST,()=>console.log('Astral quota bridge: http://' + HOST + ':' + PORT + ' (quota + independent chat)'))
+server.listen(PORT,HOST,()=>{try{studio=openStudio()}catch(e){console.error('Cannot open studio data; preserved original file:',e.message);server.close();process.exitCode=1;return}console.log('Astral quota bridge: http://' + HOST + ':' + PORT + ' (local studio)');refreshAll();background=setInterval(refreshAll,5*60000);background.unref()})
 server.on('error',err=>{console.error('Cannot start bridge: ' + err.code);process.exitCode=1})
 
-for (const sig of ['SIGINT','SIGTERM']) process.on(sig,()=>{ for(const job of chats.values())job.controller.abort(); server.close(); setTimeout(()=>process.exit(0),5500).unref() })
+function shutdown(){for(const job of chats.values())job.controller.abort();clearInterval(background);void (studio?.close()??Promise.resolve()).finally(()=>{server.close();process.exit(0)});setTimeout(()=>process.exit(0),7000).unref()}
+for(const sig of ['SIGINT','SIGTERM'])process.on(sig,shutdown)
+process.parentPort?.on('message',e=>{if(e.data==='shutdown')shutdown()})

@@ -109,7 +109,7 @@ interface StudioState {
 
 const initialUI: UIState = {
   theme: 'light', sidebarCollapsed: false, rightPanelOpen: true, rightPanelWidth: 320, viewMode: 'immersive',
-  reducedMotion: false, starfield: true, paused: false, emergency: false, autoScroll: true, liveMonitor: false,
+  reducedMotion: false, starfield: true, paused: false, emergency: false, autoScroll: true, liveMonitor: true,
 }
 
 function seedQuotaHistory(members: Member[]) {
@@ -145,6 +145,8 @@ export const useStudio = create<StudioState>()(
     (set, get) => ({
       ui: initialUI,
       ...seed(),
+      members:DEMO_MEMBERS.map(m=>({...m,loginStatus:'unknown',cliStatus:'disconnected',state:'offline',currentTaskId:null,completedToday:0,pendingSubtasks:0,quota:{...m.quota,source:'disconnected',windows:[],lastSyncAt:null}})),adapters:DEMO_ADAPTERS.filter(a=>isMonitored(a.kind)),
+      projects: [],tasks: [],meetings: [],memories: [],schedules: [],files: [],logs: [],notifications: [],usage: [],workflows: [],memberChats: {},quotaHistory: {},
 
       setUI: (p) => set((s) => ({ ui: { ...s.ui, ...p } })),
       toggleTheme: () => set((s) => ({ ui: { ...s.ui, theme: s.ui.theme === 'light' ? 'dark' : 'light' } })),
@@ -181,7 +183,7 @@ export const useStudio = create<StudioState>()(
           }),
           adapters: s.adapters.map((a) => isMonitored(a.kind) ? { ...a, installed: null, version: null, login: 'unknown' as const, plan: null, models: [], canReadQuota: 'unknown' as const, canExecute: 'no' as const, lastSyncAt: null, lastTest: undefined } : a),
         }))
-        get().log({ kind: 'system', memberId: 'owner', simulated: false, message: live ? '已切換至真實額度監控；AI 聊天室可手動發送 CLI 對話，任務看板仍為示範。' : '已切換至示範資料模式。' })
+        get().log({ kind: 'system', memberId: 'owner', simulated: false, message: live ? '真實額度監控已啟用。' : '已切換至示範資料模式。' })
         if (live) void Promise.all(MONITORED_ADAPTERS.map(kind => get().syncAdapter(kind)))
       },
       syncAdapter: async (kind, manual = false) => {
@@ -363,22 +365,24 @@ export const useStudio = create<StudioState>()(
     {
       name: 'astral-studio:v1',
       storage: createJSONStorage(() => localStorage),
-      version: 3,
+      partialize: s=>({ui:s.ui,members:s.members,adapters:s.adapters}),
+      version: 4,
       // v2：角色素材更新（新增去背立繪），以內建素材路徑覆蓋舊資料，保留使用者自訂形象
       migrate: (persisted, from) => {
         const st = persisted as StudioState
+        if(from<4){try{localStorage.setItem('astral-studio:legacy-backup',JSON.stringify(persisted))}catch{}}
         if (from < 2 && st?.members) st.members = st.members.map((m) => { const d = DEMO_MEMBERS.find((x) => x.id === m.id); return d ? { ...m, portraits: d.portraits } : m })
         if (from < 3) st.ui = { ...initialUI, ...st.ui, liveMonitor: false }
         return st
       },
       merge: (persisted, current) => {
         const st = persisted as Partial<StudioState> | undefined
-        const members = (st?.members ?? current.members).map((m): Member => {
-          if (m.quota.source !== 'live' && m.quota.source !== 'cached') return m
+        const members = (st?.members ?? current.members).filter(m=>isMonitored(m.adapter)).map((m): Member => {
+          if (m.quota.source !== 'live' && m.quota.source !== 'cached') return {...m,loginStatus:'unknown',cliStatus:'disconnected',state:'offline',currentTaskId:null,completedToday:0,pendingSubtasks:0,quota:{...m.quota,source:'disconnected',windows:[],lastSyncAt:null}}
           const windows = m.quota.windows.filter(w => !w.resetAt || Date.parse(w.resetAt) > Date.now())
           return { ...m, quota: { ...m.quota, source: windows.length ? 'cached' : 'unreadable', windows } }
         })
-        return { ...current, ...st, ui: { ...current.ui, ...st?.ui }, members }
+        return { ...current, ...st, ui: { ...current.ui, ...st?.ui, liveMonitor:true }, members,adapters:(st?.adapters??current.adapters).filter(a=>isMonitored(a.kind)),projects:[],tasks:[],meetings:[],memories:[],schedules:[],files:[],logs:[],notifications:[],usage:[],workflows:[],memberChats:{},quotaHistory:{} }
       },
     },
   ),

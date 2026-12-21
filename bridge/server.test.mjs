@@ -26,7 +26,7 @@ test('local bridge handles fixture CLI responses, hides private output, rejects 
   `)
   await write('claude', `if(process.argv.includes('--version'))console.log('Claude fixture 2.0'); else console.log(JSON.stringify({authMethod:'none',email:'private@example.test'})); if(!process.argv.includes('--version'))process.exitCode=1`)
   await write('agy', `if(process.argv.includes('--version'))console.log('agy fixture 1.5.22'); else if(process.argv.includes('usage'))console.log(JSON.stringify({quotas:[{modelGroup:'Gemini Pro',remainingPercent:72,resetsAt:2000000000}]}));`)
-  const child=spawn(process.execPath,['bridge/server.mjs'],{env:{...process.env,HOME:dir,ASTRAL_BRIDGE_PORT:String(port),PATH:bin+':'+process.env.PATH},stdio:'ignore'})
+  const child=spawn(process.execPath,['bridge/server.mjs'],{env:{...process.env,HOME:dir,ASTRAL_DATA_DIR:join(dir,'studio'),ASTRAL_BRIDGE_PORT:String(port),PATH:bin+':'+process.env.PATH},stdio:'ignore'})
   try {
     for(let i=0;i<40;i++){try{if((await fetch(url+'/health')).ok)break}catch{} await pause(100)}
     const health=await fetch(url+'/health')
@@ -40,5 +40,11 @@ test('local bridge handles fixture CLI responses, hides private output, rejects 
     assert.equal((await fetch(url+'/health',{headers:{Origin:'https://evil.example'}})).status,403)
     assert.equal((await fetch(url+'/status/codex-cli',{method:'POST'})).status,405)
     assert.equal((await fetch(url+'/status/gpt-dot-pending')).status,404)
+    assert.equal((await fetch(url+'/studio')).status,403)
+    const session=await (await fetch(url+'/chat/session')).json()
+    const headers={'Content-Type':'application/json','X-Astral-Chat-Token':session.token}
+    assert.equal((await fetch(url+'/studio',{method:'POST',headers:{...headers,Origin:'https://evil.example'},body:JSON.stringify({action:'project.save',name:'bad'})})).status,403)
+    const created=await fetch(url+'/studio',{method:'POST',headers,body:JSON.stringify({action:'project.save',name:'Browser',goal:'real'})})
+    assert.equal(created.status,200);assert.equal((await (await fetch(url+'/studio',{headers})).json()).projects[0].name,'Browser')
   } finally { child.kill(); await rm(dir,{recursive:true,force:true}) }
 })

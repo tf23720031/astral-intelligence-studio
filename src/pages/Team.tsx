@@ -1,4 +1,4 @@
-import { ArrowUpRight, Cpu, MessageCircle, Plus, Trash2 } from 'lucide-react'
+import { ArrowUpRight, Cpu, MessageCircle, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useStudio } from '../store/useStudio'
@@ -66,8 +66,8 @@ export default function Team() {
 
   return (
     <div>
-      <PageHeader eyebrow="The Ensemble" title="AI 團隊" desc="每位成員都是事務所的虛擬員工：擁有自己的職務、個性、權限與額度。點擊卡片進入員工檔案。"
-        actions={<button className="btn btn-primary" onClick={() => setAdding(true)}><Plus size={14} />新增成員</button>} />
+      <PageHeader eyebrow="The Ensemble" title="AI 團隊" desc="每位成員都是事務所的虛擬員工：三個已串接的官方 CLI 成員與各自額度。點擊卡片進入員工檔案。"
+         />
       <div className="grid gap-x-5 gap-y-4 grid-cols-[repeat(auto-fill,minmax(270px,1fr))]">
         {members.map((m, i) => {
           const t = tasks.find((x) => x.id === m.currentTaskId)

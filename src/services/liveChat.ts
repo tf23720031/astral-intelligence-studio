@@ -8,7 +8,11 @@ import { MONITORED_ADAPTERS } from './adapters'
 export type ChatMessage = { id: string; role: 'user' | 'assistant'; text: string; at: number; truncated?: boolean }
 type ChatLane = { messages: ChatMessage[]; draft: string; job: string | null; startedAt: number | null; error: string | null }
 const empty = (): ChatLane => ({messages:[],draft:'',job:null,startedAt:null,error:null})
-const initial = () => Object.fromEntries(MONITORED_ADAPTERS.map(kind=>[kind,empty()])) as Record<MonitoredAdapter,ChatLane>
+const initial = () => {
+  let stored:Partial<Record<MonitoredAdapter,ChatMessage[]>>={}
+  try{stored=JSON.parse(localStorage.getItem('astral:cli-chats')??'{}')}catch{}
+  return Object.fromEntries(MONITORED_ADAPTERS.map(kind=>[kind,{...empty(),messages:Array.isArray(stored?.[kind])?stored[kind]!.slice(-30):[]}])) as Record<MonitoredAdapter,ChatLane>
+}
 const controllers = new Map<MonitoredAdapter,{id:string; abort:AbortController; token?:string}>()
 
 function context(messages: ChatMessage[]) {
@@ -84,3 +88,5 @@ export const useLiveChat = create<LiveChatState>((set,get)=>{
 useStudio.subscribe((s,prev)=>{
   if((s.ui.emergency&&!prev.ui.emergency)||(!s.ui.liveMonitor&&prev.ui.liveMonitor))useLiveChat.getState().stopAll()
 })
+
+useLiveChat.subscribe(s=>{try{localStorage.setItem('astral:cli-chats',JSON.stringify(Object.fromEntries(MONITORED_ADAPTERS.map(k=>[k,s.lanes[k].messages.slice(-30)]))))}catch{}})

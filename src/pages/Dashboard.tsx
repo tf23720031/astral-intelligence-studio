@@ -14,7 +14,6 @@ import { isMonitored, MONITORED_ADAPTERS } from '../services/adapters'
 import { LOG_KIND_LABEL, STATE_LABEL, STATUS_LABEL, REPEAT_LABEL } from '../lib/labels'
 import { cn, fmtDateTime, fmtTime, relTime } from '../lib/utils'
 import { projectProgress } from '../lib/progress'
-import { parseInstruction } from '../lib/dispatch'
 
 function greeting() {
   const h = new Date().getHours()
@@ -46,7 +45,7 @@ function Dossier({ m, i }: { m: Member; i: number }) {
           </div>
         </div>
         <div className="hairline my-2" />
-        <div className="text-[12px] truncate" title={t?.title}>{chat?.job ? <span className="text-ok">聊天室回覆中</span> : t ? <>{live && <span className="text-muted">示範・</span>}{t.title}</> : <span className="text-muted">無進行中任務</span>}</div>
+        <div className="text-[12px] truncate" title={t?.title}>{chat?.job ? <span className="text-ok">聊天室回覆中</span> : t ? <>{t.title}</> : <span className="text-muted">無進行中任務</span>}</div>
 
         <div className="flex items-end gap-4 mt-2.5 -ml-[96px] pl-1 text-[11px] whitespace-nowrap">
           <span className="text-muted flex flex-col leading-tight">待處理子任務<b className="font-display text-[20px] font-normal text-ink tabular-nums" data-count>{m.pendingSubtasks}</b></span>
@@ -86,7 +85,7 @@ function CompactTeam({ members }: { members: Member[] }) {
           })}
         </tbody>
       </table>
-      <div className="px-4 py-2 text-[11px] text-muted border-t border-line/50">依各成員來源顯示真實、快取或示範額度；莓寶 GPT Dot 待串接。</div>
+      <div className="px-4 py-2 text-[11px] text-muted border-t border-line/50">依各成員來源顯示即時、快取或未取得額度。</div>
     </div>
   )
 }
@@ -111,7 +110,7 @@ function Block({ id, title, eyebrow, children, className, action, onDragStart, o
 const DEFAULT_ORDER = ['command', 'summary', 'projects', 'review', 'availability', 'schedule', 'log']
 
 export default function Dashboard() {
-  const { members, tasks, projects, schedules, logs, ui, setUI, addTask, notify, syncAdapter } = useStudio()
+  const { members, tasks, projects, schedules, logs, ui, setUI, syncAdapter } = useStudio()
   const { openTaskEditor } = useTransient()
   const nav = useNavigate()
   const [order, setOrder] = useState<string[]>(() => { try { const o = JSON.parse(localStorage.getItem('astral:bento') ?? 'null'); return Array.isArray(o) && o.length === DEFAULT_ORDER.length ? o : DEFAULT_ORDER } catch { return DEFAULT_ORDER } })
@@ -139,9 +138,7 @@ export default function Dashboard() {
 
   const submitCmd = () => {
     if (!cmd.trim()) return
-    const p = parseInstruction(cmd)
-    addTask({ title: p.title, instruction: cmd, mode: p.mode, assignees: p.suggested.filter((id) => members.find((m) => m.id === id && m.cliStatus !== 'pending')) })
-    notify({ title: '已建立任務', body: `「${p.title}」已加入任務看板（前端規則解析）。`, level: 'success', link: '/tasks' })
+    nav('/tasks?instruction='+encodeURIComponent(cmd))
     setCmd('')
   }
 
@@ -167,7 +164,7 @@ export default function Dashboard() {
             <button className="btn btn-primary h-7 text-[12px]" onClick={submitCmd} disabled={!cmd.trim()}><Send size={12} />派發</button>
           </div>
         </div>
-        <p className="text-[11px] text-muted mt-2">Ctrl/⌘ + Enter 送出。解析與分派目前為前端規則模擬，不會呼叫任何 AI。</p>
+        <p className="text-[11px] text-muted mt-2">Ctrl/⌘ + Enter 送出。進入真實任務設定，確認參與成員後派發。</p>
       </Block>
     ),
     summary: (
@@ -192,7 +189,7 @@ export default function Dashboard() {
               <Link key={p.id} to={`/projects/${p.id}`} className="block group">
                 <div className="flex justify-between text-[13px]"><span className="group-hover:text-gold transition">{p.name}</span><span className="text-muted text-[11.5px] tabular-nums">{pr.done}/{pr.total} 步驟</span></div>
                 <Bar value={pr.pct} color={p.cover.hue} height={4} className="mt-1.5" />
-                <div className="flex justify-between text-[11px] text-muted mt-1"><span>截止 {fmtDateTime(p.deadline)}</span><div className="flex -space-x-1.5">{p.team.map((id) => { const m = members.find((x) => x.id === id); return m ? <Avatar key={id} member={m} size={18} /> : null })}</div></div>
+                <div className="flex justify-between text-[11px] text-muted mt-1"><span>{p.deadline?"截止 "+fmtDateTime(p.deadline):"尚未設定截止日期"}</span><div className="flex -space-x-1.5">{p.team.map((id) => { const m = members.find((x) => x.id === id); return m ? <Avatar key={id} member={m} size={18} /> : null })}</div></div>
               </Link>
             )
           })}
@@ -248,7 +245,7 @@ export default function Dashboard() {
             })}
           </ol>
         )}
-        <p className="text-[11px] text-muted mt-3 flex items-center gap-1"><CalendarClock size={11} />前端排程為模擬狀態，關閉應用程式後不會執行。</p>
+        <p className="text-[11px] text-muted mt-3 flex items-center gap-1"><CalendarClock size={11} />由本機 Bridge 背景執行；關閉網頁不影響排程。</p>
       </Block>
     ),
     log: (

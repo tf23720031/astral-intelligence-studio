@@ -1,7 +1,8 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, Copy, MessageCircle, Send, Square, Trash2, ShieldCheck } from 'lucide-react'
 import { useStudio } from '../store/useStudio'
+import { useRuntime } from '../services/studioRuntime'
 import { useLiveChat } from '../services/liveChat'
 import type { MonitoredAdapter } from '../services/adapters'
 import type { Member } from '../types'
@@ -17,6 +18,9 @@ function ChatLane({kind,member}:{kind:MonitoredAdapter;member?:Member}){
   const { lanes, setDraft, send, stop, clear }=useLiveChat()
   const {ui,notify}=useStudio()
   const lane=lanes[kind]
+  const {data,online,action}=useRuntime()
+  const [project,setProject]=useState('')
+  const save=async(text:string)=>{try{await action({action:'memory.save',title:name+' 對話成果',content:text.slice(0,12000),projectId:project,private:false,access:ORDER});notify({title:'已加入專案記憶',body:'',level:'success'})}catch(e){notify({title:'儲存失敗',body:(e as Error).message,level:'error'})}}
   const now=useNow(1000)
   const container=useRef<HTMLDivElement>(null)
   const enabled=ui.liveMonitor&&!ui.paused&&!ui.emergency&&!!member?.enabled&&member.loginStatus==='logged_in'
@@ -39,12 +43,12 @@ function ChatLane({kind,member}:{kind:MonitoredAdapter;member?:Member}){
       {lane.messages.map(m=><article key={m.id} className={cn('rounded-xl px-3 py-2.5 text-[13px] leading-relaxed border break-words',m.role==='user'?'bg-raised border-line/60 ml-5':'bg-surface border-line/60 mr-3')}>
         <div className="flex justify-between items-center text-[10.5px] text-muted mb-1.5 gap-1"><span>{m.role==='user'?'你':name} · {fmtTime(new Date(m.at).toISOString())}</span>{m.role==='assistant'&&<button className="p-1 hover:text-gold" aria-label="複製回覆" onClick={()=>void navigator.clipboard.writeText(m.text).then(()=>notify({title:'已複製回覆',body:'',level:'success'})).catch(()=>notify({title:'無法存取剪貼簿',body:'請手動選取文字',level:'warning'}))}><Copy size={12}/></button>}</div>
         <div className="whitespace-pre-wrap select-text [overflow-wrap:anywhere]">{m.text.split(/(```[\s\S]*?```)/g).map((part,i)=>part.startsWith('```')&&part.endsWith('```')?<pre key={i} className="my-2 rounded-lg border border-line bg-ink/[.05] p-2 overflow-x-auto whitespace-pre text-[11px]"><code>{part.slice(3,-3).replace(/^[a-zA-Z0-9_+-]*\n/,'')}</code></pre>:<span key={i}>{part}</span>)}</div>
-        {m.truncated&&<p className="text-[11px] text-warn mt-2">回覆太長，已截斷。</p>}
+        {m.role==='assistant'&&project&&<button className="btn h-7 mt-2 text-[11px]" disabled={!online} onClick={()=>void save(m.text)}>加入專案記憶</button>}{m.truncated&&<p className="text-[11px] text-warn mt-2">回覆太長，已截斷。</p>}
       </article>)}
       {lane.job&&<div className="flex items-center gap-2 text-[12px] text-gold" role="status"><span className="w-2 h-2 rounded-full bg-gold animate-pulse"/>{name} 正在處理 · {Math.max(0,Math.floor((now-(lane.startedAt??now))/1000))} 秒</div>}
       {lane.error&&<div className="rounded-lg border border-danger/40 bg-danger/5 text-danger text-[12px] p-2.5" role="alert">{lane.error}</div>}
     </div>
-    <footer className="border-t border-line/60 p-3 space-y-2">
+    <footer className="border-t border-line/60 p-3 space-y-2"><select className="input h-8 text-[12px]" value={project} onChange={e=>setProject(e.target.value)} aria-label={name+' 儲存專案'}><option value="">選擇成果儲存專案（選填）</option>{data.projects.map(p=><option value={p.id} key={p.id}>{p.name}</option>)}</select>
       <textarea rows={3} value={lane.draft} onChange={e=>setDraft(kind,e.target.value)} aria-label={name+' 的訊息'} placeholder={EXAMPLES[kind]} className="input resize-y min-h-[76px] max-h-48 text-[13px]" maxLength={12000} onKeyDown={e=>{if(e.key==='Enter'&&(e.ctrlKey||e.metaKey)&&ready){e.preventDefault();void send(kind)}}}/>
       <div className="flex items-center justify-between gap-1">
         <button className="btn btn-ghost btn-icon" aria-label={name+' 清除對話'} title="清除這位 AI 的對話" disabled={!!lane.job||!lane.messages.length} onClick={()=>{if(window.confirm('清除這位 AI 的目前對話？'))clear(kind)}}><Trash2 size={15}/></button>
@@ -66,7 +70,7 @@ export default function LiveChat(){
       <div><div className="eyebrow">Conversation studio</div><h1 className="font-serif text-[30px] md:text-[36px]">AI 聊天室</h1><p className="text-[13px] text-muted mt-1">三個獨立對話，可同時交付不同工作。每位 AI 只會收到自己的對話內容。</p></div>
       <div className="flex items-center gap-2 flex-wrap"><span className="text-[12px] text-muted">{running?running+' 位正在回覆':'沒有執行中的對話'}</span>{running>0&&<button className="btn btn-danger" onClick={stopAll}><Square size={13}/>全部停止</button>}<button className="btn btn-primary" disabled={!enabled||!readyKinds.length} onClick={()=>readyKinds.forEach(kind=>void send(kind))}><Send size={14}/>送出全部 ({readyKinds.length})</button></div>
     </div>
-    <div className="rounded-xl border border-line/70 bg-raised/40 px-3.5 py-2.5 flex items-start gap-2 text-[12px] text-muted"><ShieldCheck className="shrink-0 mt-0.5 text-gold" size={16}/><div><span className="text-ink font-medium">真實 CLI 對話。</span> 送出會使用各家訂閱額度。此版以文字回覆、規劃與建議為主，使用獨立暫存工作區及限制模式，不直接修改你的專案。聊天紀錄僅保留在此網頁會話，重新整理會清除；CLI 本身可能依官方設定留存紀錄。{!ui.liveMonitor&&<Link to="/settings" className="text-gold ml-1">先開啟真實額度監控 ↗</Link>}{(ui.paused||ui.emergency)&&<span className="text-danger ml-1">工作站已暫停，需解除後才能送出。</span>}</div></div>
+    <div className="rounded-xl border border-line/70 bg-raised/40 px-3.5 py-2.5 flex items-start gap-2 text-[12px] text-muted"><ShieldCheck className="shrink-0 mt-0.5 text-gold" size={16}/><div><span className="text-ink font-medium">真實 CLI 對話。</span> 送出會使用各家訂閱額度。此版以文字回覆、規劃與建議為主，使用獨立暫存工作區及限制模式，不直接修改你的專案。最近 30 則聊天紀錄儲存在此裝置的瀏覽器，清除對話可移除；CLI 本身可能依官方設定留存紀錄。{!ui.liveMonitor&&<Link to="/settings" className="text-gold ml-1">先開啟真實額度監控 ↗</Link>}{(ui.paused||ui.emergency)&&<span className="text-danger ml-1">工作站已暫停，需解除後才能送出。</span>}</div></div>
     <div className="grid gap-3 xl:grid-cols-3">{ORDER.map(kind=><ChatLane key={kind} kind={kind} member={members.find(m=>m.adapter===kind)}/>)}</div>
     <div className="flex items-center gap-1 text-[11px] text-muted"><Check size={12}/>每個 AI 可獨立停止；送出全部不會把某位 AI 的內容傳給其他 AI。</div>
   </div>

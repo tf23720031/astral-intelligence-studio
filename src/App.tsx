@@ -13,6 +13,7 @@ import { ChatDrawer, Celebration } from './components/ChatDrawer'
 import { Skeleton } from './components/ui'
 import Dashboard from './pages/Dashboard'
 
+const LiveChat = lazy(() => import('./pages/LiveChat'))
 const Team = lazy(() => import('./pages/Team'))
 const MemberDetail = lazy(() => import('./pages/MemberDetail'))
 const Projects = lazy(() => import('./pages/Projects'))
@@ -44,7 +45,7 @@ function Shell() {
     document.documentElement.classList.toggle('reduce-motion', ui.reducedMotion)
   }, [ui.theme, ui.reducedMotion])
   useEffect(() => setMobileNav(false), [loc.pathname])
-  const wide = loc.pathname.startsWith('/workflows')
+  const wide = loc.pathname.startsWith('/workflows') || loc.pathname === '/chat'
 
   return (
     <MotionConfig reducedMotion={ui.reducedMotion ? 'always' : 'never'}>
@@ -54,12 +55,13 @@ function Shell() {
         <Sidebar mobileOpen={mobileNav} onClose={() => setMobileNav(false)} />
         <div className="relative z-10 flex-1 min-w-0 flex flex-col">
           <Topbar onMenu={() => setMobileNav(true)} />
-          {ui.liveMonitor && <div className="border-b border-line bg-raised/80 px-4 py-2 text-[12px] text-muted">真實額度監控模式 · 任務、對話、工作流與使用量歷史仍為示範；不會執行真實 CLI 任務。</div>}
+          {ui.liveMonitor && <div className="border-b border-line bg-raised/80 px-4 py-2 text-[12px] text-muted">真實額度監控 · AI 聊天室使用真實 CLI；既有任務看板、會議、角色對話與工作流仍為示範。</div>}
           <main className={wide ? 'flex-1 p-4 md:p-6' : 'flex-1 p-4 md:p-7 xl:p-9 max-w-[1680px] w-full mx-auto'}>
             <Suspense fallback={<Loading />}>
               <PageTransition>
                 <Routes location={loc}>
                   <Route path="/" element={<Dashboard />} />
+                  <Route path="/chat" element={<LiveChat />} />
                   <Route path="/team" element={<Team />} />
                   <Route path="/team/:id" element={<MemberDetail />} />
                   <Route path="/projects" element={<Projects />} />

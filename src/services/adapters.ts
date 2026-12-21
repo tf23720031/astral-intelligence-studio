@@ -2,7 +2,7 @@
  * CLI Adapter 架構（預留）
  *
  * 前端不直接執行 CLI。未來架構：
- *   React 前端 ⇄ Vite HTTP proxy ⇄ 本機唯讀 Bridge（任務執行尚未整合）
+ *   React 前端 ⇄ Vite HTTP proxy ⇄ 本機 Bridge（專案任務執行尚未整合）
  *                                   └─ subprocess 呼叫官方 CLI（codex / claude / antigravity）
  *                                   └─ SQLite 本機資料庫
  *
@@ -32,7 +32,7 @@ export interface CliAdapter {
   login(): Promise<void>          // 觸發官方 CLI 登入流程（由後端開啟官方頁面）
 }
 
-/** 本機監控 Bridge：僅讀取狀態與額度，不提供任意指令執行。 */
+/** 本機監控 Bridge：此介面只讀取狀態與額度；文字聊天由 liveChat 服務獨立處理。 */
 export const MONITORED_ADAPTERS = ['codex-cli', 'claude-code-cli', 'antigravity-cli'] as const
 export type MonitoredAdapter = typeof MONITORED_ADAPTERS[number]
 export function isMonitored(kind: string): kind is MonitoredAdapter {
@@ -65,7 +65,7 @@ export class BridgeClient {
   }
 }
 
-/** 真實執行、登入及任務事件仍保留介面；此版本不呼叫任何模型任務。 */
+/** 專案任務執行、登入及任務事件仍保留介面；本 Adapter 不呼叫模型任務。 */
 /** 未串接時的安全預設：所有呼叫皆回報無法使用，不產生假資料。 */
 export class UnavailableAdapter implements CliAdapter {
   kind: AdapterKind

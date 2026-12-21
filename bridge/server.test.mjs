@@ -30,7 +30,7 @@ test('local bridge handles fixture CLI responses, hides private output, rejects 
   try {
     for(let i=0;i<40;i++){try{if((await fetch(url+'/health')).ok)break}catch{} await pause(100)}
     const health=await fetch(url+'/health')
-    assert.equal((await health.json()).mode,'quota-monitor-only')
+    assert.equal((await health.json()).mode,'quota-monitor-and-chat')
     const c=await (await fetch(url+'/status/codex-cli')).json()
     assert.equal(c.source,'live'); assert.equal(c.windows[0].remainingPct,63); assert.equal(c.plan,'ChatGPT plus'); assert.ok(!JSON.stringify(c).includes('private@example'))
     const cl=await (await fetch(url+'/status/claude-code-cli')).json()

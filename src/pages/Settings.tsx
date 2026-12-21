@@ -30,7 +30,7 @@ function AdapterCard({ a }: { a: AdapterInfo }) {
         <div><div className="label">帳號方案</div>{a.plan ?? <span className="text-muted">—</span>}</div>
         <div><div className="label">可用模型</div>{a.models.length ? a.models.join('、') : <span className="text-muted">—</span>}</div>
         <div><div className="label">額度讀取能力</div>{yn(a.canReadQuota)}</div>
-        <div><div className="label">任務執行能力</div>{yn(a.canExecute)}</div>
+        <div><div className="label">專案任務執行</div>{yn(a.canExecute)}</div>
         <div><div className="label">最近同步</div>{relTime(a.lastSyncAt)}</div>
       </div>
       {a.kind === 'local-model' && (
@@ -103,10 +103,10 @@ export default function SettingsPage() {
         <div className="space-y-4">
           <div className="card p-4 flex gap-3 text-[12.5px] leading-relaxed">
             <ShieldCheck size={18} className="text-ok shrink-0 mt-0.5" />
-            <div>本應用使用各服務的<strong>官方帳號登入機制</strong>：不要求 API Key、不讀取或擷取瀏覽器 Cookie、不在前端儲存明文登入憑證。本機 Bridge 只讀取官方 CLI 安裝、登入及額度狀態；模型任務與登入操作目前不由網頁執行。</div>
+            <div>本應用使用各服務的<strong>官方帳號登入機制</strong>：不要求 API Key、不讀取或擷取瀏覽器 Cookie、不在前端儲存明文登入憑證。本機 Bridge 讀取官方 CLI 安裝、登入及額度狀態，並依使用者手動送出的聊天室訊息執行限制模式的文字對話；登入仍由官方 CLI 處理。</div>
           </div>
           <div className="card p-5 space-y-3">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="font-serif text-[16px]">額度監控模式</div><p className="text-[12px] text-muted mt-1">真實模式不使用示範額度；任務執行仍為示範。</p></div><Toggle checked={ui.liveMonitor} onChange={setMonitorMode} label={ui.liveMonitor ? '真實額度' : '示範資料'} /></div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><div><div className="font-serif text-[16px]">額度監控模式</div><p className="text-[12px] text-muted mt-1">真實模式不使用示範額度；AI 聊天室使用真實 CLI，任務看板仍為示範。</p></div><Toggle checked={ui.liveMonitor} onChange={setMonitorMode} label={ui.liveMonitor ? '真實額度' : '示範資料'} /></div>
             <p className="text-[12px] text-muted">本機需在專案根目錄開啟兩個終端機：<code>npm run bridge</code> 與 <code>npm run dev</code>，再開啟 localhost:5173。每 5 分鐘更新已啟用自動更新的成員。</p>
             <p className="text-[12px] text-muted">Claude 的額度需要選用 README 的 Statusline 快取設定；若未設定或資料逾期，只顯示無法讀取。</p>
             <button className="btn" disabled={!ui.liveMonitor} onClick={() => void Promise.all(['codex-cli', 'claude-code-cli', 'antigravity-cli'].map(kind => s.syncAdapter(kind, true)))}><RefreshCw size={13} />更新所有額度</button>
@@ -170,7 +170,7 @@ export default function SettingsPage() {
 │    ├─ Zustand 狀態　├─ React Flow 工作流　├─ Recharts 報表  │
 │    └─ services/adapters.ts ── HTTP proxy ──┐               │
 │                                            ▼               │
-│  本機 Bridge：Node.js（http://127.0.0.1:7820，唯讀監控）│
+│  本機 Bridge：Node.js（127.0.0.1:7820，額度＋獨立聊天）│
 │    ├─ CLI 狀態監控：codex ／ claude ／ agy          │
 │    ├─ GPT Dot：官方介面待確認                               │
 │    ├─ 本地模型：HTTP 推論伺服器                              │
@@ -179,7 +179,7 @@ export default function SettingsPage() {
 └──────────────────────────────────────────────────────────────┘`}</pre>
           <div className="grid md:grid-cols-3 gap-4 mt-5 text-[12.5px]">
             <div><div className="label mb-1">前端介面</div><span className="font-mono text-muted">CliAdapter・Live2DRenderer・BridgeClient</span></div>
-            <div><div className="label mb-1">目前狀態</div><span className="text-muted">本機 Bridge 支援唯讀監控；真實任務執行尚未整合。</span></div>
+            <div><div className="label mb-1">目前狀態</div><span className="text-muted">本機 Bridge 支援額度監控及獨立文字對話；專案檔案寫入與自動任務執行尚未整合。</span></div>
             <div><div className="label mb-1">資料標示</div><span className="text-muted">即時／快取／示範／未登入／未連線／無法讀取／待串接</span></div>
           </div>
         </div>

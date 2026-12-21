@@ -1,6 +1,6 @@
 # AI 星穹事務所 · Astral Intelligence Studio
 
-多 AI 代理協作桌面工作站。預設為**明確標示的示範資料**；本機唯讀 Bridge 可選擇性偵測已登入的官方 CLI 與讀取真實額度，不需要 API Key。任務、會議及排程執行仍為示範。
+多 AI 代理協作桌面工作站。預設為**明確標示的示範資料**；本機 Bridge 可選擇性偵測已登入的官方 CLI、讀取真實額度並在獨立 AI 聊天室發起真實文字對話，不需要 API Key。任務看板、會議及排程執行仍為示範。
 
 ![工作室總覽](docs/screenshot-light.png)
 ![夜間星象圖書館](docs/screenshot-dark.png)
@@ -16,7 +16,7 @@ npm run build    # 產出 dist/
 
 ## 真實 CLI 額度監控（第 1 階段）
 
-此階段只讀取各家**官方 CLI** 的狀態與額度，不會送出模型提示詞、執行專案任務、登入或購買額度。
+額度監控只讀取各家**官方 CLI** 的狀態與額度；監控本身不會送出模型提示詞、執行專案任務、登入或購買額度。只有使用者在獨立聊天室手動送出訊息才呼叫模型。
 
 1. 依各家官方安裝說明安裝 Codex CLI、Claude Code、Google Antigravity CLI。
 2. 使用各自官方指令登入訂閱帳號：`codex login`、`claude` 後使用 `/login`、`agy login`。不要將 API Key 或任何登入憑證輸入本應用。
@@ -55,7 +55,7 @@ npm run build    # 產出 dist/
 
 將範例路徑替換為自己的路徑。既有設定請先備份並合併，不要直接覆蓋其他設定；如已使用其他 statusline，請自行整合。此 helper 僅寫入有效的額度視窗及擷取時間至 `~/.astral-studio/claude-quota.json`，不保存其餘 stdin 欄位，也不會要求額外模型回覆。Claude 在首次回覆前可能沒有額度欄位；快取逾期後畫面會隱藏數值。切換 Claude 帳號時請刪除這份快取並重新取得，以免將舊帳號的額度誤認為現有帳號。
 
-唯讀 Bridge 僅監聽 127.0.0.1:7820，透過 Vite 同源代理提供固定 GET 路徑，不提供任意 shell 執行、檔案讀取或新增付費額度功能；請勿透過公開網域／反向代理暴露此端口。靜態部署仍可使用示範模式。
+Bridge 僅監聽 127.0.0.1:7820。額度 GET 路徑保持唯讀；聊天室使用同源 JSON POST、每次 Bridge 啟動的新授權 token、固定 CLI 參數及 stdin。請勿透過公開網域或反向代理暴露此端口。靜態部署仍可使用示範模式。
 
 ```bash
 npm run test:bridge
@@ -64,11 +64,16 @@ npm run build
 
 官方參考：[Codex App Server](https://learn.chatgpt.com/docs/app-server)、[Claude Statusline](https://code.claude.com/docs/en/statusline)、[Antigravity quotas](https://antigravity.google/docs/cli/commands/usage/)。
 
+## AI 聊天室（獨立平行文字對話）
+
+首頁即可看到 5 小時 / 每週剩餘及重置時間；沒有回傳的期間標示未提供，過期值不會被當作新額度。從首頁或左側「AI 聊天室」進入；先開啟真實額度監控並確認三家已登入。三組輸入分別送出，或使用「送出全部」同步發送各自的草稿。可個別停止或全部停止。每位 AI 有獨立的對話脈絡，同一 AI 一次只允許一個請求，最多等待 5 分鐘。網頁對話紀錄為本次頁面會話記憶，重新整理後清空；CLI 本身可能依官方設定留存紀錄。此版使用官方 CLI headless 模式，會消耗對應訂閱額度，而非自動使用 API Key。每次使用獨立暫存工作區及 CLI 限制模式（Codex read-only、Claude plan 且禁用內建工具、Antigravity plan / strict / sandbox）；不接受指定專案路徑、任意指令或自動核准。使用者已設定的 CLI、作業系統及版本仍需本機驗證。尚未提供直接修改專案檔案、跨 AI 自動交接及排程。
+
 ## 頁面
 
 | 路由 | 功能 |
 |---|---|
 | `/` | 工作室總覽：星穹舞台（去背立繪、多邊形碎片背板、滑鼠與捲動視差、跑馬燈）與角色檔案卡（沉浸式／精簡模式）、可拖曳排序的 Bento 區塊、自然語言派發 |
+| `/chat` | 三個 AI 獨立文字對話，平行執行、各自停止 |
 | `/team`、`/team/:id` | AI 團隊與員工檔案：全身／半身／Q 版／設定圖、縮放拖曳、替換素材、權限、系統指令、額度監控 |
 | `/projects`、`/projects/:id` | 專案 CRUD、封存、複製；看板、甘特圖、文件、知識庫、會議、決策、測試、交付、Git |
 | `/tasks` | 九欄拖曳看板、七種任務模式、依賴檢查、步驟驗收、有限重試 |
@@ -105,7 +110,7 @@ src/
   pages/            各頁面（lazy load）
 ```
 
-現有：Node.js 唯讀本機 Bridge 與 Vite HTTP proxy。預留：Electron 封裝、SQLite、任務執行與事件串流。
+現有：Node.js 本機 Bridge、獨立文字聊天室與 Vite HTTP proxy。預留：Electron 封裝、SQLite、專案任務執行與事件串流。
 
 ## 誠實標示原則
 

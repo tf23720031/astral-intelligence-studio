@@ -7,9 +7,12 @@ import type { Member } from '../types'
 import { Avatar, Portrait } from '../components/Portrait'
 import { AstralStage } from '../components/AstralStage'
 import { Bar, DemoStamp, EmptyState, Segmented, SourceBadge, StateDot } from '../components/ui'
-import { lowestQuota, quotaReadable, QuotaCompact } from '../components/QuotaPanel'
+import { lowestQuota, quotaReadable } from '../components/QuotaPanel'
+import { HomeQuota, QuotaRefresh } from '../components/HomeQuota'
+import { useLiveChat } from '../services/liveChat'
+import { isMonitored, MONITORED_ADAPTERS } from '../services/adapters'
 import { LOG_KIND_LABEL, STATE_LABEL, STATUS_LABEL, REPEAT_LABEL } from '../lib/labels'
-import { cn, countdown, fmtDateTime, fmtTime, relTime, useNow } from '../lib/utils'
+import { cn, fmtDateTime, fmtTime, relTime } from '../lib/utils'
 import { projectProgress } from '../lib/progress'
 import { parseInstruction } from '../lib/dispatch'
 
@@ -22,6 +25,8 @@ function greeting() {
 function Dossier({ m, i }: { m: Member; i: number }) {
   const tasks = useStudio((s) => s.tasks)
   const openChat = useTransient((s) => s.openChat)
+  const live = useStudio(s => s.ui.liveMonitor)
+  const chat = useLiveChat(s => isMonitored(m.adapter) ? s.lanes[m.adapter] : undefined)
   const t = tasks.find((x) => x.id === m.currentTaskId)
   return (
     <article data-reveal="tilt" data-reveal-delay={i * .12} className="relative group">
@@ -41,12 +46,12 @@ function Dossier({ m, i }: { m: Member; i: number }) {
           </div>
         </div>
         <div className="hairline my-2" />
-        <div className="text-[12px] truncate" title={t?.title}>{t ? t.title : <span className="text-muted">無進行中任務</span>}</div>
-        <div className="mt-2"><QuotaCompact member={m} /></div>
+        <div className="text-[12px] truncate" title={t?.title}>{chat?.job ? <span className="text-ok">聊天室回覆中</span> : t ? <>{live && <span className="text-muted">示範・</span>}{t.title}</> : <span className="text-muted">無進行中任務</span>}</div>
+
         <div className="flex items-end gap-4 mt-2.5 -ml-[96px] pl-1 text-[11px] whitespace-nowrap">
           <span className="text-muted flex flex-col leading-tight">待處理子任務<b className="font-display text-[20px] font-normal text-ink tabular-nums" data-count>{m.pendingSubtasks}</b></span>
           <span className="text-muted flex flex-col leading-tight">今日完成<b className="font-display text-[20px] font-normal text-ink tabular-nums" data-count>{m.completedToday}</b></span>
-          <button className="btn h-7 text-[12px] ml-auto" onClick={() => openChat(m.id)}><MessageCircle size={12} />對話</button>
+          {live ? <Link to="/chat" className="btn h-7 text-[12px] ml-auto"><MessageCircle size={12} />對話</Link> : <button className="btn h-7 text-[12px] ml-auto" onClick={() => openChat(m.id)}><MessageCircle size={12} />對話</button>}
         </div>
       </div>
     </article>
@@ -55,29 +60,27 @@ function Dossier({ m, i }: { m: Member; i: number }) {
 
 /* ────────── 精簡效率模式 ────────── */
 function CompactTeam({ members }: { members: Member[] }) {
-  const now = useNow(1000)
   const tasks = useStudio((s) => s.tasks)
   const openChat = useTransient((s) => s.openChat)
+  const live = useStudio(s => s.ui.liveMonitor)
   return (
     <div className="card overflow-x-auto">
-      <table className="w-full text-[12.5px] min-w-[860px]">
+      <table className="w-full text-[12.5px] min-w-[1000px]">
         <thead><tr className="text-left text-muted border-b border-line/70">
-          {['成員', '模型', '狀態', '目前任務', '剩餘額度', '下次恢復', '待處理子任務', '今日完成', ''].map((h) => <th key={h} className="font-normal px-4 py-2.5">{h}</th>)}
+          {['成員', '模型', '狀態', '目前任務', '剩餘額度・重置時間', '待處理子任務', '今日完成', ''].map((h) => <th key={h} className="font-normal px-4 py-2.5">{h}</th>)}
         </tr></thead>
         <tbody>
           {members.map((m) => {
-            const first = m.quota.windows[0]
             return (
               <tr key={m.id} className="border-b border-line/40 last:border-0 hover:bg-ink/[.02]">
                 <td className="px-4 py-2.5"><div className="flex items-center gap-2.5"><Avatar member={m} size={30} /><div><div>{m.name}</div><div className="text-[11px] text-muted">{m.codename}</div></div></div></td>
                 <td className="px-4 text-muted">{m.model}</td>
                 <td className="px-4"><StateDot state={m.state} withLabel /></td>
                 <td className="px-4 max-w-[220px] truncate">{tasks.find((t) => t.id === m.currentTaskId)?.title ?? '—'}</td>
-                <td className="px-4 w-[150px]">{quotaReadable(m) && first ? <div className="flex items-center gap-2"><Bar value={first.remainingPct} color={m.palette.primary} height={4} /><span className="tabular-nums w-9">{first.remainingPct}%</span></div> : <SourceBadge source={m.quota.source} />}</td>
-                <td className="px-4 tabular-nums">{quotaReadable(m) ? countdown(first?.resetAt ?? null, now) : '—'}</td>
+                <td className="px-4 py-3 min-w-[240px]">{isMonitored(m.adapter) ? <HomeQuota member={m} compact /> : <SourceBadge source={m.quota.source} />}</td>
                 <td className="px-4 tabular-nums">{m.pendingSubtasks}</td>
                 <td className="px-4 tabular-nums">{m.completedToday}</td>
-                <td className="px-4"><button className="btn h-7 text-[12px]" onClick={() => openChat(m.id)}>對話</button></td>
+                <td className="px-4">{live && isMonitored(m.adapter) ? <Link to="/chat" className="btn h-7 text-[12px]">對話</Link> : <button className="btn h-7 text-[12px]" onClick={() => openChat(m.id)}>對話</button>}</td>
               </tr>
             )
           })}
@@ -108,13 +111,19 @@ function Block({ id, title, eyebrow, children, className, action, onDragStart, o
 const DEFAULT_ORDER = ['command', 'summary', 'projects', 'review', 'availability', 'schedule', 'log']
 
 export default function Dashboard() {
-  const { members, tasks, projects, schedules, logs, ui, setUI, addTask, notify } = useStudio()
+  const { members, tasks, projects, schedules, logs, ui, setUI, addTask, notify, syncAdapter } = useStudio()
   const { openTaskEditor } = useTransient()
   const nav = useNavigate()
   const [order, setOrder] = useState<string[]>(() => { try { const o = JSON.parse(localStorage.getItem('astral:bento') ?? 'null'); return Array.isArray(o) && o.length === DEFAULT_ORDER.length ? o : DEFAULT_ORDER } catch { return DEFAULT_ORDER } })
   const dragId = useRef<string | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   const [cmd, setCmd] = useState('')
+  const [refreshing, setRefreshing] = useState(false)
+  const refreshAll = async () => {
+    setRefreshing(true)
+    try { await Promise.all(MONITORED_ADAPTERS.map(kind => syncAdapter(kind, true))) }
+    finally { setRefreshing(false) }
+  }
   useEffect(() => localStorage.setItem('astral:bento', JSON.stringify(order)), [order])
 
 
@@ -270,11 +279,21 @@ export default function Dashboard() {
           <h1 className="font-serif text-[28px] md:text-[34px] tracking-wide leading-tight">{greeting()}</h1>
           <p className="text-muted text-[13px] mt-1">事務所共有 {members.length} 位成員，{counts.running} 項委託正在進行。</p>
         </div>
-        <Segmented value={ui.viewMode} onChange={(v) => setUI({ viewMode: v })} options={[{ id: 'immersive', label: '沉浸式角色模式' }, { id: 'compact', label: '精簡效率模式' }]} />
+        <div className="flex flex-wrap items-center gap-2">
+          <Link to="/chat" className="btn btn-primary"><MessageCircle size={14} />AI 聊天室</Link>
+          <Segmented value={ui.viewMode} onChange={(v) => setUI({ viewMode: v })} options={[{ id: 'immersive', label: '沉浸式角色模式' }, { id: 'compact', label: '精簡效率模式' }]} />
+        </div>
       </div>
 
+      <div className="flex flex-wrap items-center justify-between gap-2 mb-2.5">
+        <div className="flex items-baseline gap-2"><h2 className="font-serif text-[16px]">AI 剩餘額度</h2><span className="text-[11px] text-muted">{ui.liveMonitor ? '真實資料・重置為本機時間' : '示範資料'}</span></div>
+        <div className="flex items-center gap-2">{!ui.liveMonitor && <Link to="/settings" className="btn text-[12px]">開啟真實監控</Link>}<QuotaRefresh busy={refreshing} refresh={() => void refreshAll()} disabled={!ui.liveMonitor} /></div>
+      </div>
       {ui.viewMode === 'immersive' ? (
         <>
+          <div className="grid gap-3 md:grid-cols-3 mb-5">
+            {(['gemini', 'gpt', 'claude'].map(id => core.find(m => m.id === id)).filter(Boolean) as Member[]).map(m => <HomeQuota key={m.id} member={m} />)}
+          </div>
           <AstralStage members={members} />
           <div className="grid gap-4 md:grid-cols-3 mb-6">
             {(['gemini', 'gpt', 'claude'].map((id) => core.find((m) => m.id === id)).filter(Boolean) as Member[]).map((m, i) => <Dossier key={m.id} m={m} i={i} />)}

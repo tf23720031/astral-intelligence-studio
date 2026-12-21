@@ -181,7 +181,7 @@ export const useStudio = create<StudioState>()(
           }),
           adapters: s.adapters.map((a) => isMonitored(a.kind) ? { ...a, installed: null, version: null, login: 'unknown' as const, plan: null, models: [], canReadQuota: 'unknown' as const, canExecute: 'no' as const, lastSyncAt: null, lastTest: undefined } : a),
         }))
-        get().log({ kind: 'system', memberId: 'owner', simulated: false, message: live ? '已切換至真實額度監控；任務仍為示範，不會執行 CLI 任務。' : '已切換至示範資料模式。' })
+        get().log({ kind: 'system', memberId: 'owner', simulated: false, message: live ? '已切換至真實額度監控；AI 聊天室可手動發送 CLI 對話，任務看板仍為示範。' : '已切換至示範資料模式。' })
         if (live) void Promise.all(MONITORED_ADAPTERS.map(kind => get().syncAdapter(kind)))
       },
       syncAdapter: async (kind, manual = false) => {

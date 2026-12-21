@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import {
   Activity, BarChart3, Bell, BookOpen, CalendarClock, ChevronLeft, ChevronRight, CircleStop, FolderKanban, FolderOpen,
   LayoutDashboard, ListChecks, Moon, Pause, PanelRightClose, PanelRightOpen, Play, Plus, Search, Settings, Sun, Users,
-  Workflow, MessagesSquare, Wifi, X, Menu,
+  Workflow, MessagesSquare, MessageCircle, Wifi, X, Menu,
 } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
@@ -17,6 +17,7 @@ import { lowestQuota } from './QuotaPanel'
 
 export const NAV = [
   { to: '/', label: '工作室總覽', icon: LayoutDashboard, en: 'Atelier' },
+  { to: '/chat', label: 'AI 聊天室', icon: MessageCircle, en: 'Live chat' },
   { to: '/team', label: 'AI 團隊', icon: Users, en: 'Ensemble' },
   { to: '/projects', label: '專案管理', icon: FolderKanban, en: 'Projects' },
   { to: '/tasks', label: '任務管理', icon: ListChecks, en: 'Commissions' },
@@ -105,7 +106,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
 
       <div className="flex-1 max-sm:hidden" />
 
-      <div className="hidden 2xl:flex items-center gap-2 h-8 rounded-full border border-line px-3 text-[12px] whitespace-nowrap" title={ui.liveMonitor ? "連線數為本機 CLI 已登入狀態；任務仍為示範" : "前端示範模式：成員連線狀態為示範資料"}>
+      <div className="hidden 2xl:flex items-center gap-2 h-8 rounded-full border border-line px-3 text-[12px] whitespace-nowrap" title={ui.liveMonitor ? "連線數為本機 CLI 已登入狀態；聊天室是真實對話，任務看板仍為示範" : "前端示範模式：成員連線狀態為示範資料"}>
         <Wifi size={13} className="text-lav" />
         <span className="text-muted">{ui.liveMonitor ? "真實額度" : "示範模式"}</span>
         <span className="text-line">|</span>

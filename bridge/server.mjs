@@ -1,6 +1,8 @@
-// Read-only local CLI monitoring bridge. No task execution, login, arbitrary shell command,
+// Local CLI quota monitoring + explicitly requested independent text conversations. No arbitrary shell command,
 // raw CLI response, account email, tokens, or billing endpoint is exposed to the browser.
 import http from 'node:http'
+import { randomBytes } from 'node:crypto'
+import { ChatError, runChat, validateChat } from './chat.mjs'
 import { spawn } from 'node:child_process'
 import { createInterface } from 'node:readline'
 import { readFile } from 'node:fs/promises'
@@ -14,6 +16,8 @@ const HOST = '127.0.0.1'
 const TARGETS = ['codex-cli', 'claude-code-cli', 'antigravity-cli']
 const cache = new Map()
 const inflight = new Map()
+const chatToken = randomBytes(32).toString('hex')
+const chats = new Map()
 const fixed = {
   'codex-version': ['codex', '--version'],
   'codex-server': ['codex', 'app-server'],
@@ -130,14 +134,61 @@ function send(res, status, body) {
   res.writeHead(status, { 'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff' })
   res.end(JSON.stringify(body))
 }
+async function readChatBody(req) {
+  if (!/^application\/json(?:;|$)/i.test(req.headers['content-type'] || '')) throw new ChatError('JSON required',415)
+  const chunks = []; let size = 0
+  for await (const chunk of req) {
+    size += chunk.length
+    if (size > 160_000) throw new ChatError('對話內容過長。',413)
+    chunks.push(chunk)
+  }
+  try { return JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { throw new ChatError('JSON 格式錯誤。',400) }
+}
+async function handleChat(req,res,kind,stop) {
+  if (req.method !== 'POST') return send(res,405,{error:'Method not allowed'})
+  if (!req.headers.origin || req.headers['x-astral-chat-token'] !== chatToken) return send(res,403,{error:'Local conversation authorization required'})
+  try {
+    const raw = await readChatBody(req)
+    if (stop) {
+      const current = chats.get(kind)
+      if (current && current.id === raw?.jobId) current.controller.abort()
+      return send(res,200,{stopped:!!current && current.id===raw?.jobId})
+    }
+    const body = validateChat(raw)
+    if (chats.has(kind)) return send(res,409,{error:'這位 AI 正在回覆另一個對話。'})
+    const controller = new AbortController()
+    const current = {id:body.jobId,controller}
+    chats.set(kind,current)
+    const disconnect = () => { if (!res.writableEnded) controller.abort() }
+    res.on('close',disconnect)
+    try {
+      const status = await snapshot(kind)
+      if (controller.signal.aborted) throw new ChatError('已取消。',499)
+      if (status.login !== 'logged_in') throw new ChatError('請先使用官方 CLI 登入訂閱帳號。',403)
+      const result = await runChat(kind,body.messages,controller.signal)
+      cache.delete(kind)
+      if (!res.destroyed) send(res,200,result)
+    } finally {
+      res.off('close',disconnect)
+      if (chats.get(kind)===current) chats.delete(kind)
+    }
+  } catch(err) {
+    if (!res.destroyed) send(res,err instanceof ChatError ? err.status : 500,{error:err instanceof ChatError ? err.message : '對話服務發生錯誤。'})
+  }
+}
 const server = http.createServer(async (req,res) => {
   // Vite proxies from the local app; reject non-local host and cross-site browser requests.
   if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin))) return send(res,403,{error:'Local access only'})
-  if (req.method !== 'GET') return send(res,405,{error:'Read-only bridge'})
-  if (req.url === '/api/bridge/health') return send(res,200,{service:'astral-bridge',version:1,mode:'quota-monitor-only'})
+  if (req.method === 'GET' && req.url === '/api/bridge/chat/session') return send(res,200,{token:chatToken})
+  const chatRoute = /^\/api\/bridge\/chat\/([a-z-]+)(\/stop)?$/.exec(req.url || '')
+  if (chatRoute && TARGETS.includes(chatRoute[1])) return handleChat(req,res,chatRoute[1],!!chatRoute[2])
+  if (req.method !== 'GET') return send(res,405,{error:'Method not allowed'})
+  if (req.url === '/api/bridge/health') return send(res,200,{service:'astral-bridge',version:2,mode:'quota-monitor-and-chat'})
   const match = /^\/api\/bridge\/status\/([a-z-]+)$/.exec(req.url || '')
   if (!match || !TARGETS.includes(match[1])) return send(res,404,{error:'Unknown route'})
   return send(res,200,await snapshot(match[1]))
 })
-server.listen(PORT,HOST,()=>console.log('Astral quota bridge: http://' + HOST + ':' + PORT + ' (read-only)'))
+server.listen(PORT,HOST,()=>console.log('Astral quota bridge: http://' + HOST + ':' + PORT + ' (quota + independent chat)'))
 server.on('error',err=>{console.error('Cannot start bridge: ' + err.code);process.exitCode=1})
+
+for (const sig of ['SIGINT','SIGTERM']) process.on(sig,()=>{ for(const job of chats.values())job.controller.abort(); server.close(); setTimeout(()=>process.exit(0),5500).unref() })

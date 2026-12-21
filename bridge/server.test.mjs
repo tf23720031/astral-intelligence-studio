@@ -1,10 +1,11 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtemp, mkdir, writeFile, rm } from 'node:fs/promises'
+import { mkdtemp, mkdir, writeFile, rm, access } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { spawn } from 'node:child_process'
 import net from 'node:net'
+import http from 'node:http'
 
 const freePort = () => new Promise((resolve,reject) => { const s = net.createServer(); s.once('error',reject); s.listen(0,'127.0.0.1',()=>{ const port = s.address().port; s.close(()=>resolve(port)) }) })
 const pause = ms => new Promise(resolve=>setTimeout(resolve,ms))
@@ -26,9 +27,24 @@ test('local bridge handles fixture CLI responses, hides private output, rejects 
   `)
   await write('claude', `if(process.argv.includes('--version'))console.log('Claude fixture 2.0'); else console.log(JSON.stringify({authMethod:'none',email:'private@example.test'})); if(!process.argv.includes('--version'))process.exitCode=1`)
   await write('agy', `if(process.argv.includes('--version'))console.log('agy fixture 1.5.22'); else if(process.argv.includes('usage'))console.log(JSON.stringify({quotas:[{modelGroup:'Gemini Pro',remainingPercent:72,resetsAt:2000000000}]}));`)
-  const child=spawn(process.execPath,['bridge/server.mjs'],{env:{...process.env,HOME:dir,ASTRAL_DATA_DIR:join(dir,'studio'),ASTRAL_BRIDGE_PORT:String(port),PATH:bin+':'+process.env.PATH},stdio:'ignore'})
+  const child=spawn(process.execPath,['bridge/server.mjs'],{env:{...process.env,HOME:dir,ASTRAL_DATA_DIR:join(dir,'studio'),ASTRAL_SERVE_UI:'1',ASTRAL_BRIDGE_PORT:String(port),PATH:bin+':'+process.env.PATH},stdio:'ignore'})
   try {
     for(let i=0;i<40;i++){try{if((await fetch(url+'/health')).ok)break}catch{} await pause(100)}
+    const entry='http://127.0.0.1:'+port+'/'
+    const crossNav={'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'navigate','Sec-Fetch-Dest':'document'}
+    // Node fetch sets Sec-Fetch-Mode itself, so issue a raw HTTP request with browser navigation headers.
+    const raw=async(path,headers)=>new Promise((resolve,reject)=>{
+      const request=http.get(entry.slice(0,-1)+path,{headers},res=>{res.resume();res.on('end',()=>resolve(res))})
+      request.on('error',reject)
+    })
+    const built=await access(new URL('../dist/index.html',import.meta.url)).then(()=>true,()=>false)
+    const nav=await raw('/',crossNav)
+    assert.equal(nav.statusCode,built?200:503)
+    if(built)assert.match(nav.headers['content-security-policy'],/frame-ancestors 'none'/)
+    assert.equal((await raw('/api/bridge/chat/session',crossNav)).statusCode,403)
+    assert.equal((await raw('/',{...crossNav,'Sec-Fetch-Dest':'iframe'})).statusCode,403)
+    assert.equal((await raw('/',{...crossNav,Host:'evil.example'})).statusCode,403)
+    assert.equal((await raw('/',{'Sec-Fetch-Site':'cross-site','Sec-Fetch-Mode':'cors','Sec-Fetch-Dest':'empty'})).statusCode,403)
     const health=await fetch(url+'/health')
     assert.equal((await health.json()).mode,'quota-monitor-and-chat')
     const c=await (await fetch(url+'/status/codex-cli')).json()

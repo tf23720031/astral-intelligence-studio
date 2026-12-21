@@ -194,12 +194,18 @@ async function staticUI(req,res) {
   let file=resolve(distRoot,'.'+pathname)
   if(!file.startsWith(resolve(distRoot)+sep)&&file!==resolve(distRoot))return send(res,403,{error:'Forbidden'})
   try{if(!(await stat(file)).isFile())file=join(distRoot,'index.html')}catch{if(extname(pathname))return send(res,404,{error:'Not found'});file=join(distRoot,'index.html')}
-  try{const info=await stat(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':info.size,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'"});const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res)}catch{return send(res,503,{error:'Run npm run build first'})}
+  try{const info=await stat(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':info.size,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"});const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res)}catch{return send(res,503,{error:'Run npm run build first'})}
 }
 const server = http.createServer(async (req,res) => {
-  // Vite proxies from the local app; reject non-local host and cross-site browser requests.
-  if (!/^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '') || req.headers['sec-fetch-site'] === 'cross-site' || (req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin))) return send(res,403,{error:'Local access only'})
-  if(req.method==='GET'&&!req.url.startsWith('/api/')&&process.env.ASTRAL_SERVE_UI==='1')return staticUI(req,res)
+  // A clicked localhost link is a cross-site navigation, not a cross-site API call.
+  // Only permit a top-level GET document navigation through that exception.
+  const localHost = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
+  if (!localHost) return send(res,403,{error:'Local access only'})
+  const ui = req.method==='GET' && !req.url.startsWith('/api/') && process.env.ASTRAL_SERVE_UI==='1'
+  const documentNavigation = ui && req.headers['sec-fetch-mode']==='navigate' && req.headers['sec-fetch-dest']==='document'
+  const externalOrigin = req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin)
+  if ((req.headers['sec-fetch-site']==='cross-site'||externalOrigin) && !documentNavigation) return send(res,403,{error:'Local access only'})
+  if(ui)return staticUI(req,res)
   if (req.method === 'GET' && req.url === '/api/bridge/chat/session') return send(res,200,{token:chatToken})
   if (req.url === '/api/bridge/studio') {
     if (req.headers['x-astral-chat-token'] !== chatToken) return send(res,403,{error:'Local authorization required'})

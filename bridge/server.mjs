@@ -13,10 +13,15 @@ import { createReadStream } from 'node:fs'
 import { stat } from 'node:fs/promises'
 import { createStudio } from './studio.mjs'
 import { codexWindows, agyWindows } from './quotas.mjs'
+import { remoteConfig, authorizeRemote, remoteActionAllowed } from './remote.mjs'
+import { createConversations } from './conversations.mjs'
 
 const PORT = Number(process.env.ASTRAL_BRIDGE_PORT || 7820)
 if (!Number.isInteger(PORT) || PORT < 1024 || PORT > 65535) throw new Error("Invalid loopback port")
 const HOST = '127.0.0.1'
+const dataRoot=process.env.ASTRAL_DATA_DIR||fileURLToPath(new URL('../.astral-data/',import.meta.url))
+let remote=null, remoteServer, conversations
+try{remote=remoteConfig(dataRoot)}catch(e){console.error('Remote mode disabled: '+e.message)}
 const TARGETS = ['codex-cli', 'claude-code-cli', 'antigravity-cli']
 const cache = new Map()
 const inflight = new Map()
@@ -188,7 +193,7 @@ function openStudio(){return createStudio({
 })}
 const refreshAll=()=>{for(const kind of TARGETS)void snapshot(kind).catch(()=>{})}
 const distRoot=fileURLToPath(new URL('../dist/',import.meta.url))
-const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ico':'image/x-icon'}
+const mime={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.svg':'image/svg+xml','.woff2':'font/woff2','.ico':'image/x-icon','.webmanifest':'application/manifest+json'}
 async function staticUI(req,res) {
   let pathname;try{pathname=decodeURIComponent(new URL(req.url,'http://localhost').pathname)}catch{return send(res,400,{error:'Bad path'})}
   let file=resolve(distRoot,'.'+pathname)
@@ -196,36 +201,43 @@ async function staticUI(req,res) {
   try{if(!(await stat(file)).isFile())file=join(distRoot,'index.html')}catch{if(extname(pathname))return send(res,404,{error:'Not found'});file=join(distRoot,'index.html')}
   try{const info=await stat(file);res.writeHead(200,{'Content-Type':mime[extname(file)]||'application/octet-stream','Content-Length':info.size,'X-Content-Type-Options':'nosniff','Cache-Control':'no-store','Content-Security-Policy':"default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; img-src 'self' data: blob:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'"});const stream=createReadStream(file);stream.on('error',()=>res.destroy());stream.pipe(res)}catch{return send(res,503,{error:'Run npm run build first'})}
 }
-const server = http.createServer(async (req,res) => {
+async function handleRequest(req,res,isRemote=false) {
   // A clicked localhost link is a cross-site navigation, not a cross-site API call.
   // Only permit a top-level GET document navigation through that exception.
   const localHost = /^(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.host || '')
-  if (!localHost) return send(res,403,{error:'Local access only'})
-  const ui = req.method==='GET' && !req.url.startsWith('/api/') && process.env.ASTRAL_SERVE_UI==='1'
+  if (isRemote ? !authorizeRemote(req,remote) : !localHost) return send(res,403,{error:'Local access only'})
+  const ui = req.method==='GET' && !req.url.startsWith('/api/') && (isRemote||process.env.ASTRAL_SERVE_UI==='1')
   const documentNavigation = ui && req.headers['sec-fetch-mode']==='navigate' && req.headers['sec-fetch-dest']==='document'
   const externalOrigin = req.headers.origin && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(req.headers.origin)
-  if ((req.headers['sec-fetch-site']==='cross-site'||externalOrigin) && !documentNavigation) return send(res,403,{error:'Local access only'})
+  if (!isRemote && (req.headers['sec-fetch-site']==='cross-site'||externalOrigin) && !documentNavigation) return send(res,403,{error:'Local access only'})
   if(ui)return staticUI(req,res)
+  if(req.method==='GET'&&req.url==='/api/bridge/access')return send(res,200,{remote:isRemote,enabled:!!remote,origin:remote?.origin??null})
+  if(req.url==='/api/bridge/conversations'){
+    if(req.headers['x-astral-chat-token']!==chatToken)return send(res,403,{error:'Authorization required'})
+    try{if(req.method==='GET')return send(res,200,conversations.snapshot());if(req.method==='POST'){const body=await readChatBody(req);if(isRemote&&body?.action==='clear')return send(res,403,{error:'請回到主機清除紀錄。'});return send(res,200,conversations.action(body))}}catch(e){return send(res,e instanceof ChatError?e.status:500,{error:e instanceof ChatError?e.message:'對話儲存失敗。'})}
+    return send(res,405,{error:'Method not allowed'})
+  }
   if (req.method === 'GET' && req.url === '/api/bridge/chat/session') return send(res,200,{token:chatToken})
   if (req.url === '/api/bridge/studio') {
     if (req.headers['x-astral-chat-token'] !== chatToken) return send(res,403,{error:'Local authorization required'})
     if(req.method==='GET')return send(res,200,studio.snapshot())
     if(req.method==='POST'){
-      try{return send(res,200,studio.action(await readChatBody(req)))}catch(err){return send(res,err instanceof ChatError?err.status:500,{error:err instanceof ChatError?err.message:'本機儲存或執行服務發生錯誤。'})}
+      try{const body=await readChatBody(req);if(isRemote&&!remoteActionAllowed(body,studio.snapshot()))return send(res,403,{error:'此操作必須在主機本機進行。'});return send(res,200,studio.action(body))}catch(err){return send(res,err instanceof ChatError?err.status:500,{error:err instanceof ChatError?err.message:'本機儲存或執行服務發生錯誤。'})}
     }
     return send(res,405,{error:'Method not allowed'})
   }
   const chatRoute = /^\/api\/bridge\/chat\/([a-z-]+)(\/stop)?$/.exec(req.url || '')
-  if (chatRoute && TARGETS.includes(chatRoute[1])) return handleChat(req,res,chatRoute[1],!!chatRoute[2])
+  if (chatRoute && TARGETS.includes(chatRoute[1])) {if(isRemote)return send(res,403,{error:'Use synchronized conversations'});return handleChat(req,res,chatRoute[1],!!chatRoute[2])}
   if (req.method !== 'GET') return send(res,405,{error:'Method not allowed'})
   if (req.url === '/api/bridge/health') return send(res,200,{service:'astral-bridge',version:3,mode:'quota-monitor-and-chat'})
   const match = /^\/api\/bridge\/status\/([a-z-]+)$/.exec(req.url || '')
   if (!match || !TARGETS.includes(match[1])) return send(res,404,{error:'Unknown route'})
   const status=await snapshot(match[1]);return send(res,200,{...status,canExecute:status.login==='logged_in'?'yes':'no'})
-})
-server.listen(PORT,HOST,()=>{try{studio=openStudio()}catch(e){console.error('Cannot open studio data; preserved original file:',e.message);server.close();process.exitCode=1;return}console.log('Astral quota bridge: http://' + HOST + ':' + PORT + ' (local studio)');refreshAll();background=setInterval(refreshAll,5*60000);background.unref()})
+}
+const server=http.createServer((req,res)=>void handleRequest(req,res))
+server.listen(PORT,HOST,()=>{try{studio=openStudio();conversations=createConversations({root:dataRoot,providers:TARGETS,active:chats,blocked:()=>studio.blocked(),busy:p=>studio.busy(p),probe:snapshot,execute:runChat,onFinish:p=>{cache.delete(p);void snapshot(p).catch(()=>{})}})}catch(e){console.error('Cannot open studio data; preserved original file:',e.message);server.close();process.exitCode=1;return}console.log('Astral quota bridge: http://' + HOST + ':' + PORT + ' (local studio)');if(remote){remoteServer=http.createServer((req,res)=>void handleRequest(req,res,true));remoteServer.on('error',e=>console.error('Remote entry disabled: '+e.code));remoteServer.listen(7821,HOST,()=>console.log('Private Tailscale entry: '+remote.origin+' -> 127.0.0.1:7821'))}refreshAll();background=setInterval(refreshAll,5*60000);background.unref()})
 server.on('error',err=>{console.error('Cannot start bridge: ' + err.code);process.exitCode=1})
 
-function shutdown(){for(const job of chats.values())job.controller.abort();clearInterval(background);void (studio?.close()??Promise.resolve()).finally(()=>{server.close();process.exit(0)});setTimeout(()=>process.exit(0),7000).unref()}
+function shutdown(){for(const job of chats.values())job.controller.abort();clearInterval(background);void Promise.allSettled([studio?.close(),conversations?.close()]).finally(()=>{remoteServer?.close();server.close();process.exit(0)});setTimeout(()=>process.exit(0),7000).unref()}
 for(const sig of ['SIGINT','SIGTERM'])process.on(sig,shutdown)
 process.parentPort?.on('message',e=>{if(e.data==='shutdown')shutdown()})

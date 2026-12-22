@@ -15,9 +15,12 @@ test('local bridge handles fixture CLI responses, hides private output, rejects 
   const dir=await mkdtemp(join(tmpdir(),'astral-fixtures-'))
   const bin=join(dir,'bin')
   await mkdir(bin)
+  await mkdir(join(dir,'studio'))
+  await writeFile(join(dir,'studio','remote-access.json'),JSON.stringify({enabled:true,origin:'https://pc.test.ts.net',owner:'owner@example.test'}))
   const write = (name, source) => writeFile(join(bin,name), '#!/usr/bin/env node\n'+source, {mode:0o700})
   await write('codex', `
     if (process.argv.includes('--version')) {console.log('codex fixture 1.0'); process.exit(0)}
+    if(process.argv.includes('exec')){process.stdin.resume();process.stdin.on('end',()=>setTimeout(()=>console.log('fixture chat response'),100));return}
     const rl=require('readline').createInterface({input:process.stdin})
     rl.on('line', l=>{const m=JSON.parse(l); const send=(result)=>console.log(JSON.stringify({id:m.id,result}))
       if(m.method==='initialize')send({})
@@ -62,5 +65,26 @@ test('local bridge handles fixture CLI responses, hides private output, rejects 
     assert.equal((await fetch(url+'/studio',{method:'POST',headers:{...headers,Origin:'https://evil.example'},body:JSON.stringify({action:'project.save',name:'bad'})})).status,403)
     const created=await fetch(url+'/studio',{method:'POST',headers,body:JSON.stringify({action:'project.save',name:'Browser',goal:'real'})})
     assert.equal(created.status,200);assert.equal((await (await fetch(url+'/studio',{headers})).json()).projects[0].name,'Browser')
+    // Exercise the separate loopback listener, mimicking headers added by Serve.
+    const remoteHeaders={host:'pc.test.ts.net','Tailscale-User-Login':'owner@example.test',Origin:'https://pc.test.ts.net','Sec-Fetch-Site':'same-origin'}
+    const remoteRequest=(path,method='GET',h={},body)=>new Promise((resolve,reject)=>{
+      const req=http.request('http://127.0.0.1:7821/api/bridge'+path,{method,headers:h},res=>{let text='';res.on('data',c=>text+=c);res.on('end',()=>resolve({code:res.statusCode,data:JSON.parse(text)}))})
+      req.on('error',reject);req.end(body?JSON.stringify(body):undefined)
+    })
+    assert.equal((await remoteRequest('/chat/session')).code,403)
+    assert.equal((await remoteRequest('/chat/session','GET',{...remoteHeaders,'Tailscale-User-Login':'different@example.test'})).code,403)
+    const remoteSession=await remoteRequest('/chat/session','GET',remoteHeaders)
+    assert.equal(remoteSession.code,200)
+    const authorized={...remoteHeaders,'Content-Type':'application/json','X-Astral-Chat-Token':remoteSession.data.token}
+    assert.equal((await remoteRequest('/studio','GET',authorized)).data.projects[0].name,'Browser')
+    assert.equal((await remoteRequest('/studio','POST',authorized,{action:'run.create',code:true})).code,403)
+    assert.equal((await remoteRequest('/conversations','POST',authorized,{action:'clear',provider:'codex-cli'})).code,403)
+    const result=await remoteRequest('/conversations','POST',authorized,{action:'send',provider:'codex-cli',text:'hello',jobId:'11111111-1111-4111-8111-111111111111'})
+    assert.equal(result.code,200);assert.ok(result.data['codex-cli'].job)
+    let local
+    for(let i=0;i<30;i++){local=await (await fetch(url+'/conversations',{headers})).json();if(!local['codex-cli'].job)break;await pause(100)}
+    assert.equal(local['codex-cli'].messages.at(-1).text,'fixture chat response')
+    assert.deepEqual((await remoteRequest('/conversations','GET',authorized)).data,local)
+
   } finally { child.kill(); await rm(dir,{recursive:true,force:true}) }
 })

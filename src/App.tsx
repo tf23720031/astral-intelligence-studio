@@ -4,6 +4,7 @@ import { BrowserRouter, Route, Routes, useLocation, useNavigate } from 'react-ro
 import { MotionConfig } from 'framer-motion'
 import { useStudio } from './store/useStudio'
 import { useRuntimeMonitor, useRuntime } from './services/studioRuntime'
+import { useLiveChat } from './services/liveChat'
 import { useQuotaMonitor } from './services/monitor'
 import { ActivityPanel, CommandSearch, PageTransition, Sidebar, Topbar } from './components/Layout'
 import { Starfield } from './components/Starfield'
@@ -29,6 +30,8 @@ function Shell() {
   const { taskEditor, closeTaskEditor, chatMemberId, openChat } = useTransient()
   const nav=useNavigate()
   const online=useRuntime(s=>s.online)
+  const remote=location.hostname.endsWith('.ts.net')
+  useEffect(()=>{let timer:number;let alive=true;const poll=async()=>{await useLiveChat.getState().refresh();if(alive)timer=window.setTimeout(poll,2000)};void poll();return()=>{alive=false;clearTimeout(timer)}},[])
   const [mobileNav, setMobileNav] = useState(false)
   const loc = useLocation()
   useRuntimeMonitor()
@@ -50,7 +53,7 @@ function Shell() {
         <Sidebar mobileOpen={mobileNav} onClose={() => setMobileNav(false)} />
         <div className="relative z-10 flex-1 min-w-0 flex flex-col">
           <Topbar onMenu={() => setMobileNav(true)} />
-          <div className="border-b border-line bg-raised/80 px-4 py-2 text-[12px] text-muted">{online ? '本機服務已連線 · 真實任務與排程於背景執行' : '等待本機 Bridge 連線，未啟動任何模擬工作'}</div>
+          <div className="border-b border-line bg-raised/80 px-4 py-2 text-[12px] text-muted">{online ? (remote?'私人遠端已連線 · 任務在主機執行':'本機服務已連線 · 真實任務與排程於背景執行') : '主機未連線 · 請檢查電腦、服務與私人網路'}</div>
           <main className={wide ? 'flex-1 p-4 md:p-6' : 'flex-1 p-4 md:p-7 xl:p-9 max-w-[1680px] w-full mx-auto'}>
             <Suspense fallback={<Loading />}>
               <PageTransition>

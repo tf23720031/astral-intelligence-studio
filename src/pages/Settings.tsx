@@ -1,5 +1,5 @@
 import { AlertTriangle, CheckCircle2, Download, HardDrive, KeyRound, Loader2, PlugZap, RefreshCw, ShieldCheck, Upload, XCircle } from 'lucide-react'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStudio } from '../store/useStudio'
 import type { AdapterInfo } from '../types'
 import { Avatar } from '../components/Portrait'
@@ -53,6 +53,17 @@ function AdapterCard({ a }: { a: AdapterInfo }) {
   )
 }
 
+function RemoteAccessCard(){
+  const [access,setAccess]=useState<{remote:boolean;enabled:boolean;origin:string|null}|null>(null)
+  useEffect(()=>{void fetch('/api/bridge/access',{cache:'no-store',signal:AbortSignal.timeout(5000)}).then(r=>r.ok?r.json():null).then(setAccess).catch(()=>{})},[])
+  return <section className="card p-5 space-y-2">
+    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-serif text-[16px]">跨裝置私人連線</h3><span className="chip">{!access?'主機未連線':access.remote?'已授權遠端':access.enabled?'已設定，請確認 Tailscale Serve':'尚未啟用'}</span></div>
+    {access?.origin&&<div className="flex flex-wrap items-center gap-2 break-all text-[13px]"><span className="text-gold">{access.origin}</span><button className="btn h-7" onClick={()=>void navigator.clipboard.writeText(access.origin!).catch(()=>{})}>複製網址</button></div>}
+    <p className="text-[12px] text-muted">手機、平板與電腦使用同一主機的聊天、任務與專案資料。遠端只允許授權帳號使用文字任務；程式寫入及資料刪除需要回到主機。離線期間無法操作。</p>
+    {!access?.remote&&<p className="text-[12px] text-muted">主機 PowerShell 執行 <code>node scripts/remote-setup.mjs</code>，依提示完成 Tailscale 私人連線；關閉遠端請加上 <code>--disable</code> 並重啟工作站。</p>}
+    <p className="text-[12px] text-muted">手機瀏覽器選擇「加入主畫面」或「安裝應用程式」即可使用 PWA。</p>
+  </section>
+}
 export default function SettingsPage() {
   const s = useStudio()
   const { ui, setUI, adapters, members, updateMember, resetDemo, notify } = s
@@ -101,6 +112,7 @@ export default function SettingsPage() {
 
       {tab === 'cli' && (
         <div className="space-y-4">
+          <RemoteAccessCard />
           <div className="card p-4 flex gap-3 text-[12.5px] leading-relaxed">
             <ShieldCheck size={18} className="text-ok shrink-0 mt-0.5" />
             <div>本應用使用各服務的<strong>官方帳號登入機制</strong>：不要求 API Key、不讀取或擷取瀏覽器 Cookie、不在前端儲存明文登入憑證。本機 Bridge 讀取官方 CLI 安裝、登入及額度狀態，並依使用者手動送出的聊天室訊息執行限制模式的文字對話；登入仍由官方 CLI 處理。</div>

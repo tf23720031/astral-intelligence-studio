@@ -140,3 +140,21 @@ src/
 - Claude 的 statusline 仍須照前段設定；快取不等於即時額度，重複相同快取不會假裝是新數據。已登入的 CLI 自身管理憑證有效期限；登入失效需本人重新登入。
 - 系統時間與排程日期以使用者 Windows 本機時間為準。關機、休眠、服務未執行期間無法運作。
 - 桌面版和 Windows CLI 沙盒需要在實際 Windows 電腦驗證；自動化測試使用 fixture CLI。
+
+## v0.4 — 跨裝置私人工作站（Windows 主機）
+
+本機資料仍在 E 槽專案下的 `.astral-data`，不需要另購模型 API。聊天室最近 30 則訊息與回覆狀態由同一個 Bridge 存在 `conversations.json`，各裝置約每 2 秒同步聊天室、每 3 秒同步任務／會議／專案／記憶／排程及通知。關閉手機頁面不會取消已接受的聊天或背景任務。舊版各瀏覽器的對話不會自動合併，原本 localStorage 不會被覆寫。外觀選項及草稿仍是裝置各自設定。主機關機或睡眠時不能連線。
+
+### 首次設定（先備份 .astral-data，關閉舊版服務）
+
+1. 由 https://tailscale.com/download 安裝官方 Tailscale 到 Windows 主機及手機／平板，使用同一個本人帳號登入；確認這些裝置都在同一私人 tailnet。啟用 HTTPS 憑證與 MagicDNS（依官方 Serve 指示）；將 tailnet 存取規則縮限到本人使用的裝置。
+2. 在專案根目錄執行 `node scripts/remote-setup.mjs`。輸入主機的完整 MagicDNS HTTPS 網址（例如 `https://computer.example.ts.net`，不要加路徑），以及本人 Tailscale 登入 email。設定只會存入 gitignore 的 `.astral-data/remote-access.json`。
+3. 執行 `npm.cmd run build`，使用既有 `start-studio.cmd` 或 `start-browser.cmd` 啟動工作站。若已啟動桌面版，完整重啟背景服務。
+4. 在 Windows PowerShell 查看 `tailscale serve status` 確認沒有其他服務佔用 HTTPS 443；不要覆蓋他人的設定。再執行 `tailscale serve --bg http://127.0.0.1:7821`，依官方指引啟用 HTTPS。核對顯示的 HTTPS 網址與第二步一致。
+5. 手機在 Tailscale 已連線狀態開啟該 HTTPS 網址，先查首頁額度、建立文字任務、切換裝置看聊天，再用瀏覽器「加入主畫面」或「安裝應用程式」。
+
+**安全邊界：** 7820 是原本本機控制服務，禁止用任何代理或路由器轉送該埠。7821 是新增的僅 loopback 遠端入口，必須只由 Tailscale **Serve** 代理（不要 Funnel、不要公開反向代理、不要開放防火牆或監聽 0.0.0.0）；它驗證 Serve 提供的 Tailscale-User-Login、設定的 HTTPS origin、同源 POST 和 session token。信任主機上的本機程式及官方 Serve；不防已入侵主機或已盜用本人帳號。遠端不允許刪除記錄、程式寫入任務、核准／重試程式寫入任務；文字工作流、會議與排程仍可執行。設定規則須在 Tailscale 管理端另行確認。CLI 原本的隔離依 CLI/OS 沙盒能力而定，不提供任意 shell、Git push、付款、寄信或憑證讀取介面。沒有另外串接 Muse 模型。私人記憶只對授權的**本人**可見，不會自動傳給 AI。
+
+要停止遠端：主機執行 `node scripts/remote-setup.mjs --disable` 並重啟工作站；如需移除代理，在確認該 HTTPS 服務專屬 Astral 後使用 `tailscale serve --https=443 off`，不要重置其他服務。仍可從本機正常使用。PWA 不離線快取私人資料，也沒有背景推播；通知會在開啟的裝置內同步。
+
+官方文件：https://tailscale.com/docs/features/tailscale-serve 、https://tailscale.com/docs/reference/tailscale-cli/serve

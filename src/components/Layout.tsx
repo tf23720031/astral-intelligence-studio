@@ -138,7 +138,7 @@ export function Topbar({ onMenu }: { onMenu: () => void }) {
             <>
               <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
               <motion.div initial={{ opacity: 0, y: -6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }}
-                className="absolute right-0 top-11 z-50 w-[340px] card card-ornament shadow-lift p-3">
+                className="absolute right-0 top-11 z-50 w-[min(340px,calc(100vw-2rem))] card card-ornament shadow-lift p-3">
                 <div className="flex items-center justify-between mb-2 px-1">
                   <div className="font-serif text-[14px]">通知中心</div>
                   <div className="flex gap-1"><button className="btn btn-ghost h-7 text-[11.5px]" onClick={()=>control({action:'notifications.read'})}>全部已讀</button><button className="btn btn-ghost h-7 text-[11.5px]" onClick={()=>control({action:'notifications.clear'})}>清空</button></div>

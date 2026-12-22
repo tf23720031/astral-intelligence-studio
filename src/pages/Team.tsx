@@ -117,7 +117,7 @@ export default function Team() {
                   <div className="flex gap-1">
                     <button className="btn btn-icon" onClick={() => openChat(m.id)} aria-label="對話"><MessageCircle size={14} /></button>
                     <Link to={`/team/${m.id}`} className="btn btn-icon" aria-label="員工檔案"><ArrowUpRight size={14} /></Link>
-                    {(m.isPlaceholder && m.id !== 'dot') && <button className="btn btn-icon btn-danger" onClick={() => setDel(m)} aria-label="移除"><Trash2 size={14} /></button>}
+                    {(m.isPlaceholder && m.id !== 'lucian') && <button className="btn btn-icon btn-danger" onClick={() => setDel(m)} aria-label="移除"><Trash2 size={14} /></button>}
                   </div>
                 </div>
                 {m.quota.source !== 'demo' && <div className="mt-2"><SourceBadge source={m.quota.source} /></div>}

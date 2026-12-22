@@ -3,7 +3,7 @@ import type { Member } from '../types'
 
 type Variant = 'full' | 'bust' | 'chibi' | 'avatar' | 'sheet' | 'cutout'
 
-/** 莓寶 GPT Dot 預留形象：原創星點徽記，非角色立繪 */
+/** 無立繪成員的預留形象：原創星點徽記，非角色立繪 */
 function DotPlaceholder({ member, variant }: { member: Member; variant: Variant }) {
   const small = variant === 'avatar'
   return (

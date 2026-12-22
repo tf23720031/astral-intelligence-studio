@@ -71,7 +71,7 @@ export function ChatDrawer() {
               {typing && <div className="flex gap-2 items-center text-muted text-[12px]"><Avatar member={member} size={22} /> {member.name} 正在輸入<span className="anim-pulse">…</span></div>}
             </div>
             <div className="p-3 border-t border-line/60">
-              {member.cliStatus === 'pending' && <div className="text-[11.5px] text-berry mb-2">莓寶尚未串接官方 CLI，訊息會保存但不會得到回覆。</div>}
+              {member.cliStatus === 'pending' && <div className="text-[11.5px] text-berry mb-2">此成員尚未串接 CLI，訊息會保存但不會得到回覆。</div>}
               <div className="flex gap-2 items-end">
                 <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} placeholder={`傳訊息給 ${member.name}…（Enter 送出、Shift+Enter 換行）`}
                   onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) { e.preventDefault(); send() } }} className="input resize-none" />

@@ -3,7 +3,7 @@
  *
  * 前端不直接執行 CLI。未來架構：
  *   React 前端 ⇄ WebSocket ⇄ 本機 Bridge（Electron main / Node.js / Python FastAPI）
- *                                   └─ subprocess 呼叫官方 CLI（codex / claude / antigravity）
+ *                                   └─ subprocess 呼叫官方 CLI（codex / claude / antigravity / muse）
  *                                   └─ SQLite 本機資料庫
  *
  * 原則：
@@ -59,6 +59,6 @@ export const ADAPTER_REGISTRY: Record<AdapterKind, CliAdapter> = {
   'codex-cli': new UnavailableAdapter('codex-cli', '本機 Bridge 未啟動'),
   'claude-code-cli': new UnavailableAdapter('claude-code-cli', '本機 Bridge 未啟動'),
   'antigravity-cli': new UnavailableAdapter('antigravity-cli', '本機 Bridge 未啟動'),
-  'gpt-dot-pending': new UnavailableAdapter('gpt-dot-pending', 'GPT Dot 官方 CLI 串接方式尚未確認'),
+  'lucian-cli': new UnavailableAdapter('lucian-cli', '本機 Bridge 未啟動'),
   'local-model': new UnavailableAdapter('local-model', '尚未設定本地推論伺服器'),
 }

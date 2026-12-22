@@ -15,7 +15,7 @@ export type MemberState =
 /** 資料來源狀態：嚴格區分，未取得實際資料時不得顯示虛構真實餘額 */
 export type DataSource = 'live' | 'cached' | 'demo' | 'logged_out' | 'disconnected' | 'unreadable' | 'pending_integration'
 
-export type AdapterKind = 'codex-cli' | 'claude-code-cli' | 'antigravity-cli' | 'gpt-dot-pending' | 'local-model'
+export type AdapterKind = 'codex-cli' | 'claude-code-cli' | 'antigravity-cli' | 'lucian-cli' | 'local-model'
 
 export type Permission =
   | 'read_files' | 'write_files' | 'run_commands' | 'run_tests' | 'git_commit'

@@ -31,7 +31,7 @@ const VOICE: Record<string, { open: string[]; style: (topic: string) => string[]
 }
 
 export function mockReply(memberId: string, topic: string): string {
-  if (memberId === 'dot') return '（莓寶尚未串接官方 CLI，無法產生回覆。）'
+  if (memberId === 'lucian') return '結論先說：這件事我接了。細節我查證完再回報你，不用你盯著。'
   const v = VOICE[memberId]
   if (!v) return `收到「${topic}」。（本地模型尚未設定推論伺服器，此為模擬回覆）`
   return `${pick(v.open)}\n\n${pick(v.style(topic.slice(0, 30) || '這個議題'))}`

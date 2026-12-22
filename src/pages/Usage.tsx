@@ -10,8 +10,8 @@ import { countdown, useNow } from '../lib/utils'
 
 /* 圖表專用色（已通過色盲與對比驗證，淺色／深色各一組），對應角色色相 */
 const SERIES: Record<'light' | 'dark', Record<string, string>> = {
-  light: { gpt: '#2A9D6F', gemini: '#3D6FC4', claude: '#BB7F2A' },
-  dark: { gpt: '#33A878', gemini: '#7590EB', claude: '#CC9135' },
+  light: { gpt: '#2A9D6F', gemini: '#3D6FC4', claude: '#BB7F2A', lucian: '#7C4DBD' },
+  dark: { gpt: '#33A878', gemini: '#7590EB', claude: '#CC9135', lucian: '#B18FE0' },
 }
 const TYPE_LABEL: Record<UsagePoint['taskType'], string> = { dev: '開發', research: '研究', writing: '寫作', analysis: '分析', admin: '行政' }
 const tt = { contentStyle: { background: 'rgb(var(--surface))', border: '1px solid rgb(var(--line))', borderRadius: 10, fontSize: 12, color: 'rgb(var(--ink))' }, cursor: { fill: 'rgb(var(--ink) / .04)', stroke: 'rgb(var(--gold))', strokeWidth: 1 } }
@@ -62,7 +62,7 @@ export default function Usage() {
         <select className="input w-auto" value={who} onChange={(e) => setWho(e.target.value)}><option value="all">全部 AI</option>{members.filter((m) => C[m.id]).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select>
         <select className="input w-auto" value={proj} onChange={(e) => setProj(e.target.value)}><option value="all">全部專案</option>{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
         <select className="input w-auto" value={ttype} onChange={(e) => setTtype(e.target.value)}><option value="all">全部任務類型</option>{Object.entries(TYPE_LABEL).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select>
-        <span className="text-[12px] text-muted ml-auto">{data.length} 筆紀錄・莓寶待串接，無用量資料</span>
+        <span className="text-[12px] text-muted ml-auto">{data.length} 筆紀錄</span>
       </div>
 
       {table ? (

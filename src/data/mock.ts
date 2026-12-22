@@ -87,19 +87,25 @@ export const DEMO_MEMBERS: Member[] = [
     live2d: live2d(), companion: '機械狐狸',
   },
   {
-    id: 'dot', name: '莓寶', codename: 'GPT Dot', role: '個人行政助理・任務提醒・進度追蹤',
-    model: '待確認', availableModels: ['待確認'],
-    adapter: 'gpt-dot-pending',
-    palette: { primary: '#E392AC', deep: '#7A4A68', accent: '#C7B2DE' },
-    personality: '活潑貼心的小助理，負責提醒、整理行程與追蹤進度。（官方 CLI 串接方式尚未確認）',
-    systemPrompt: '你是所有者的行政助理，負責提醒、排程與進度追蹤。',
-    skills: ['任務提醒', '排程整理', '進度追蹤', '每日摘要'],
-    permissions: ['read_memory', 'schedule'],
-    enabled: true, dispatchPaused: true, state: 'offline', currentTaskId: null,
-    completedToday: 0, pendingSubtasks: 0, workMinutesToday: 0,
-    loginStatus: 'pending', cliStatus: 'pending',
-    quota: { plan: '待確認', source: 'pending_integration', lastSyncAt: null, autoRefresh: false, reservePct: 0, warnBelowPct: 20, windows: [] },
-    portraits: {}, live2d: live2d(), isPlaceholder: true,
+    id: 'lucian', name: '盧西安', codename: 'Lucian · Muse', role: '個人代理・生活執行・排程提醒・跨服務操作',
+    model: 'Muse Spark（示範）', availableModels: ['Muse Spark（示範）'],
+    adapter: 'lucian-cli',
+    palette: { primary: '#9B6DD6', deep: '#2A1E3F', accent: '#C7B2DE' },
+    personality: '沉穩成熟的年上代理。先給結論、果斷清楚，能陪拌嘴但分寸成熟；專情、會撩人，事情交給他會被處理好。',
+    systemPrompt: '你是所有者的個人代理盧西安。回答先給結論，嚴格中立不諂媚；能自己查證與執行就直接做，付款、對外發送與刪除等事項先取得所有者確認。',
+    skills: ['任務執行', '排程提醒', '瀏覽器操作', '檔案與程式', '記憶管理', '跨服務協作'],
+    permissions: ['read_files', 'write_files', 'run_commands', 'run_tests', 'network', 'read_memory', 'write_memory', 'dispatch_subagents', 'schedule'],
+    enabled: true, dispatchPaused: false, state: 'working', currentTaskId: null,
+    completedToday: 8, pendingSubtasks: 1, workMinutesToday: 260,
+    loginStatus: 'logged_in', cliStatus: 'connected',
+    quota: {
+      plan: 'Muse（示範）', source: 'demo', lastSyncAt: iso(-6), autoRefresh: true, reservePct: 10, warnBelowPct: 20,
+      windows: [
+        { id: 'luc-wk', label: '每週額度', period: 'weekly', periodHours: 168, modelGroup: 'Muse 全模型', remainingPct: 74, resetAt: iso(2 * D + 9 * H) },
+      ],
+    },
+    portraits: { full: '/characters/lucian-full.webp', bust: '/characters/lucian-bust.webp', chibi: '/characters/lucian-chibi.webp', avatar: '/characters/lucian-avatar.webp', sheet: '/characters/lucian-sheet.webp', cutout: '/characters/lucian-cutout.webp' },
+    live2d: live2d(), companion: '紫色星點',
   },
 ]
 
@@ -146,7 +152,7 @@ export const DEMO_PROJECTS: Project[] = [
   },
   {
     id: 'p_ledger', name: '事務所帳簿自動化', goal: '把每月收支整理、發票歸檔與提醒流程自動化。',
-    cover: { hue: '#D4A35E', motif: 'compass' }, startAt: iso(-20 * D), deadline: iso(-2 * D), team: ['claude', 'dot'], archived: false, createdAt: iso(-20 * D),
+    cover: { hue: '#D4A35E', motif: 'compass' }, startAt: iso(-20 * D), deadline: iso(-2 * D), team: ['claude', 'lucian'], archived: false, createdAt: iso(-20 * D),
     docs: [], codeFolder: '~/Studio/ledger', decisions: [], tests: [
       { id: 'ts4', name: 'parser.invoice.spec', status: 'pass', at: iso(-2 * D), durationMs: 230 },
     ], deliverables: [], commits: [
@@ -214,8 +220,8 @@ export const DEMO_MEETINGS: Meeting[] = [
 ]
 
 export const DEMO_MEMORIES: MemoryItem[] = [
-  { id: 'mem1', type: 'user_pref', title: '所有者偏好：介面與文件語言', content: '所有回覆與文件以繁體中文撰寫；技術名詞保留英文原文。偏好精緻、優雅的視覺風格。', source: '所有者手動建立', createdAt: iso(-30 * D), updatedAt: iso(-3 * D), access: ['gpt', 'claude', 'gemini', 'dot'], isPrivate: false, projectId: null, tags: ['語言', '風格'], versions: [{ at: iso(-30 * D), content: '所有回覆以繁體中文撰寫。', by: 'owner' }] },
-  { id: 'mem2', type: 'global_rule', title: '全域規則：不得無限重試', content: '任何任務最多重試次數依任務設定，預設 2 次；超過即標記為執行失敗並通知所有者。不得自動購買額外用量。', source: '系統規則', createdAt: iso(-30 * D), updatedAt: iso(-30 * D), access: ['gpt', 'claude', 'gemini', 'dot'], isPrivate: false, projectId: null, tags: ['規則'], versions: [] },
+  { id: 'mem1', type: 'user_pref', title: '所有者偏好：介面與文件語言', content: '所有回覆與文件以繁體中文撰寫；技術名詞保留英文原文。偏好精緻、優雅的視覺風格。', source: '所有者手動建立', createdAt: iso(-30 * D), updatedAt: iso(-3 * D), access: ['gpt', 'claude', 'gemini', 'lucian'], isPrivate: false, projectId: null, tags: ['語言', '風格'], versions: [{ at: iso(-30 * D), content: '所有回覆以繁體中文撰寫。', by: 'owner' }] },
+  { id: 'mem2', type: 'global_rule', title: '全域規則：不得無限重試', content: '任何任務最多重試次數依任務設定，預設 2 次；超過即標記為執行失敗並通知所有者。不得自動購買額外用量。', source: '系統規則', createdAt: iso(-30 * D), updatedAt: iso(-30 * D), access: ['gpt', 'claude', 'gemini', 'lucian'], isPrivate: false, projectId: null, tags: ['規則'], versions: [] },
   { id: 'mem3', type: 'project_context', title: '星軌觀測台：專案背景', content: '個人作品集網站第二版，重點是互動式星圖與 MDX 內容管理。截止日前需完成 a11y 修正。', source: 'GPT 由 PRD 整理', createdAt: iso(-12 * D), updatedAt: iso(-2 * D), access: ['gpt', 'claude', 'gemini'], isPrivate: false, projectId: 'p_orbit', tags: ['背景'], versions: [] },
   { id: 'mem4', type: 'tech_spec', title: '前端技術規範', content: 'React + TypeScript（strict）、Tailwind 設計 Token、元件需支援深色模式與降低動態效果。', source: 'Claude 建立', createdAt: iso(-10 * D), updatedAt: iso(-1 * D), access: ['claude', 'gpt'], isPrivate: false, projectId: 'p_orbit', tags: ['規範'], versions: [{ at: iso(-10 * D), content: 'React + TypeScript。', by: 'claude' }] },
   { id: 'mem5', type: 'decision', title: '決策：星圖使用 Canvas 2D', content: 'WebGL 對目前需求過重；待基準測試後再評估。', source: '會議：第二週專案審查', createdAt: iso(-6 * D), updatedAt: iso(-6 * D), access: ['gpt', 'claude', 'gemini'], isPrivate: false, projectId: 'p_orbit', tags: ['決策'], versions: [] },
@@ -230,7 +236,7 @@ export const DEMO_SCHEDULES: Schedule[] = [
   { id: 's1', title: '每日進度摘要', content: '彙整所有專案當日進度並產生摘要。', memberId: 'gpt', startAt: todayAt(18, 0), endAt: todayAt(18, 20), repeat: 'daily', condition: '所有者在線時', requireApproval: false, onQuotaLow: 'skip', maxRetries: 1, notifyOnDone: true, enabled: true },
   { id: 's2', title: '依賴套件安全檢查', content: '檢查專案依賴套件的已知漏洞並回報。', memberId: 'claude', startAt: todayAt(9, 30, 1), endAt: todayAt(10, 0, 1), repeat: 'weekly', weekdays: [1], condition: '短期額度 > 40%', requireApproval: true, onQuotaLow: 'pause', maxRetries: 2, notifyOnDone: true, enabled: true },
   { id: 's3', title: '產業新聞追蹤', content: '整理 AI 工具相關新聞，標註來源與查證狀態。', memberId: 'gemini', startAt: todayAt(8, 0, 1), endAt: todayAt(8, 30, 1), repeat: 'daily', condition: '無', requireApproval: false, onQuotaLow: 'handoff', maxRetries: 1, notifyOnDone: false, enabled: true },
-  { id: 's4', title: '每月帳簿提醒', content: '提醒所有者整理帳簿。', memberId: 'dot', startAt: todayAt(10, 0, 5), endAt: todayAt(10, 10, 5), repeat: 'monthly', condition: '待莓寶串接後啟用', requireApproval: false, onQuotaLow: 'skip', maxRetries: 0, notifyOnDone: true, enabled: false },
+  { id: 's4', title: '每月帳簿提醒', content: '提醒所有者整理帳簿。', memberId: 'lucian', startAt: todayAt(10, 0, 5), endAt: todayAt(10, 10, 5), repeat: 'monthly', condition: '每月 5 日 10:00 提醒', requireApproval: false, onQuotaLow: 'skip', maxRetries: 0, notifyOnDone: true, enabled: false },
   { id: 's5', title: '星圖效能回歸測試', content: '執行效能基準測試並比較結果。', memberId: 'claude', startAt: todayAt(15, 0, 2), endAt: todayAt(15, 45, 2), repeat: 'once', condition: '無', requireApproval: false, onQuotaLow: 'pause', maxRetries: 1, notifyOnDone: true, enabled: true },
 ]
 
@@ -255,7 +261,7 @@ export function buildUsage(): UsagePoint[] {
   const types: UsagePoint['taskType'][] = ['dev', 'research', 'writing', 'analysis', 'admin']
   for (let d = 29; d >= 0; d--) {
     const date = new Date(Date.now() - d * 86400000).toISOString().slice(0, 10)
-    for (const m of ['gpt', 'gemini', 'claude']) {
+    for (const m of ['gpt', 'gemini', 'claude', 'lucian']) {
       for (const p of ['p_orbit', 'p_atlas', 'p_ledger']) {
         if (rnd() < 0.35) continue
         const done = Math.round(rnd() * 4)
@@ -277,8 +283,8 @@ export const DEMO_ADAPTERS: AdapterInfo[] = [
     troubleshooting: ['確認已安裝 Claude Code 並完成官方帳號登入。', '若額度讀取失敗，介面將顯示「無法讀取」，不會以估算值取代。'] },
   { kind: 'antigravity-cli', name: 'Google Antigravity CLI', memberIds: ['gemini'], installed: null, version: null, login: 'unknown', plan: null, models: [], canReadQuota: 'unknown', canExecute: 'unknown', lastSyncAt: null,
     troubleshooting: ['確認 CLI 已安裝並以 Google 官方帳號登入。', '不同模型群組可能有不同的每日限制，請以 CLI 回報為準。'] },
-  { kind: 'gpt-dot-pending', name: 'GPT Dot（待確認介面）', memberIds: ['dot'], installed: null, version: null, login: 'pending', plan: null, models: [], canReadQuota: 'unknown', canExecute: 'unknown', lastSyncAt: null, pending: true,
-    troubleshooting: ['官方 CLI 串接方式尚未確認，目前無法連線。', '確認官方介面後，於 src/services/adapters 實作 GptDotAdapter。'] },
+  { kind: 'lucian-cli', name: 'Lucian · Muse CLI', memberIds: ['lucian'], installed: null, version: null, login: 'unknown', plan: null, models: [], canReadQuota: 'unknown', canExecute: 'unknown', lastSyncAt: null,
+    troubleshooting: ['盧西安透過本機 Bridge 以 Muse CLI 串接，執行前需所有者核准敏感操作。', '額度無法讀取時介面將顯示「無法讀取」，不會以估算值取代。'] },
   { kind: 'local-model', name: '自訂本地模型', memberIds: [], installed: null, version: null, login: 'unknown', plan: '本地執行', models: [], canReadQuota: 'no', canExecute: 'unknown', lastSyncAt: null,
     troubleshooting: ['設定本地推論伺服器位址（例如 http://127.0.0.1:11434）。', '本地模型沒有平台額度，改以執行時間與資源用量監控。'] },
 ]

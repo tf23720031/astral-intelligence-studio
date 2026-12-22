@@ -92,7 +92,7 @@ function CompactTeam({ members }: { members: Member[] }) {
           })}
         </tbody>
       </table>
-      <div className="px-4 py-2 text-[11px] text-muted border-t border-line/50">額度數值為示範資料；莓寶 GPT Dot 待串接，不顯示額度。</div>
+      <div className="px-4 py-2 text-[11px] text-muted border-t border-line/50">額度數值為示範資料；各平台額度不相加。</div>
     </div>
   )
 }

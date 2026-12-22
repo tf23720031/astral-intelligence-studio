@@ -48,7 +48,7 @@ src/
   data/             示範資料、工作流模板
   store/            Zustand（persist → localStorage）
   services/
-    adapters.ts     CLI Adapter 介面（Codex / Claude Code / Antigravity / GPT Dot 待確認 / 本地模型）
+    adapters.ts     CLI Adapter 介面（Codex / Claude Code / Antigravity / Lucian · Muse / 本地模型）
     live2d.ts       Live2D Cubism + PixiJS 渲染介面（預留，目前為靜態立繪）
     simulator.ts    示範模式事件模擬
   components/       共用元件與版面
@@ -61,7 +61,7 @@ src/
 
 - 額度來源區分：即時、快取、示範、未登入、未連線、無法讀取、待串接；非 live／cached／demo 時不顯示數字。
 - ChatGPT 與 Codex 共用額度只計一次；跨平台額度百分比不相加。
-- 莓寶 GPT Dot 標示為待串接，不可派發、不顯示額度。
+- 第四位成員為盧西安（Lucian · Muse），角色圖為紫髮紫眸畫室形象；額度為示範資料。
 - 角色為靜態立繪（含去背版本），不宣稱是 Live2D 模型。
 - 排程為前端模擬，關閉應用程式後不會執行。
 - 任務進度依已完成步驟計算。

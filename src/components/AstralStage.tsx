@@ -103,7 +103,7 @@ export function AstralStage({ members }: { members: Member[] }) {
     ref.current.style.setProperty('--my', String(((e.clientY - r.top) / r.height - .5) * -1))
   }
   const reset = () => { ref.current?.style.setProperty('--mx', '0'); ref.current?.style.setProperty('--my', '0') }
-  const names = ['GPT', 'Gemini', 'Claude', '莓寶 Dot', 'Astral Intelligence Studio', '星穹事務所']
+  const names = ['GPT', 'Gemini', 'Claude', '盧西安 Lucian', 'Astral Intelligence Studio', '星穹事務所']
 
   return (
     <section ref={ref} onMouseMove={onMove} onMouseLeave={reset} data-parallax-root data-no-reveal aria-label="星穹舞台：AI 成員工作現場"

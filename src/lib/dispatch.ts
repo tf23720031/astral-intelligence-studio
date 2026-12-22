@@ -8,7 +8,7 @@ const SKILL_HINTS: { re: RegExp; member: string }[] = [
   { re: /研究|查證|資料|蒐集|調查|分析|圖片|影片|來源|新聞/, member: 'gemini' },
   { re: /程式|開發|實作|修正|bug|重構|測試|審查程式|架構設計|code|API|元件/i, member: 'claude' },
   { re: /規劃|統籌|拆解|里程碑|整合|文件|文案|協調|專案/, member: 'gpt' },
-  { re: /提醒|行程|排程|每日摘要|追蹤進度/, member: 'dot' },
+  { re: /提醒|行程|排程|每日摘要|追蹤進度/, member: 'lucian' },
 ]
 
 export function parseInstruction(text: string): { mode: TaskMode; suggested: string[]; title: string } {
@@ -22,7 +22,7 @@ export function parseInstruction(text: string): { mode: TaskMode; suggested: str
   if (/gpt|codex/i.test(text)) named.push('gpt')
   if (/claude/i.test(text)) named.push('claude')
   if (/gemini|antigravity/i.test(text)) named.push('gemini')
-  if (/莓寶|dot/i.test(text)) named.push('dot')
+  if (/盧西安|lucian/i.test(text)) named.push('lucian')
   const suggested = named.length ? named : Array.from(new Set(SKILL_HINTS.filter((h) => h.re.test(text)).map((h) => h.member)))
   if (named.length === 1 && mode === 'auto') mode = 'single'
   const title = text.split(/[。\n！？]/)[0].slice(0, 40) || '未命名任務'

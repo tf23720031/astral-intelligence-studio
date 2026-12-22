@@ -236,7 +236,7 @@ export const useStudio = create<StudioState>()(
       createMeeting: (m) => {
         const id = uid('m')
         const mt: Meeting = {
-          id, mode: 'free', participants: ['gpt', 'claude', 'gemini'], moderator: 'gpt', maxRounds: 3, round: 1, status: 'idle',
+          id, mode: 'free', participants: ['gpt', 'claude', 'gemini', 'lucian'], moderator: 'gpt', maxRounds: 3, round: 1, status: 'idle',
           speakerQueue: [], currentSpeaker: null, messages: [], projectId: null, createdAt: iso(), ...m,
         }
         set((s) => ({ meetings: [mt, ...s.meetings] }))
@@ -292,7 +292,7 @@ export const useStudio = create<StudioState>()(
         if (!a) return
         // 前端無法直接偵測本機 CLI；需透過本機後端（Electron / FastAPI / Node）以 subprocess 檢查
         const message = a.pending
-          ? 'GPT Dot 官方 CLI 串接方式尚未確認，無法測試連線。'
+          ? '此 Adapter 尚未串接，無法測試連線。'
           : '前端模式未連接本機後端服務，無法偵測 CLI。請啟動本機 Bridge（ws://127.0.0.1:7820）後再試。'
         get().updateAdapter(kind, { lastTest: { at: iso(), ok: false, message } })
         get().log({ kind: 'warning', memberId: 'system', message: `${a.name} 連線測試：${message}` })
@@ -316,11 +316,17 @@ export const useStudio = create<StudioState>()(
     {
       name: 'astral-studio:v1',
       storage: createJSONStorage(() => localStorage),
-      version: 2,
+      version: 3,
       // v2：角色素材更新（新增去背立繪），以內建素材路徑覆蓋舊資料，保留使用者自訂形象
+      // v3：第四位成員由莓寶（dot）改為盧西安（lucian）
       migrate: (persisted, from) => {
         const st = persisted as StudioState
         if (from < 2 && st?.members) st.members = st.members.map((m) => { const d = DEMO_MEMBERS.find((x) => x.id === m.id); return d ? { ...m, portraits: d.portraits } : m })
+        if (from < 3 && st?.members) {
+          const lucian = DEMO_MEMBERS.find((x) => x.id === 'lucian')
+          st.members = st.members.map((m) => (m.id === ('dot' as string) && lucian ? lucian : m))
+          if (st.adapters) st.adapters = st.adapters.map((a) => (a.kind === ('gpt-dot-pending' as string) ? { ...a, kind: 'lucian-cli' as const, name: 'Lucian · Muse CLI', memberIds: ['lucian'], login: 'unknown' as const, pending: false } : a))
+        }
         return st
       },
     },

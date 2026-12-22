@@ -166,7 +166,7 @@ export default function SettingsPage() {
 │                                            ▼               │
 │  本機 Bridge：Node.js 或 Python FastAPI（ws://127.0.0.1:7820）│
 │    ├─ CLI subprocess：codex ／ claude ／ antigravity          │
-│    ├─ GPT Dot：官方介面待確認                               │
+│    ├─ CLI subprocess：muse（盧西安）                          │
 │    ├─ 本地模型：HTTP 推論伺服器                              │
 │    ├─ 排程器：背景執行（關閉視窗後仍可運作）                │
 │    └─ SQLite：任務、記憶、紀錄、用量                        │

@@ -14,7 +14,7 @@ export interface LiveProject {id:string;name:string;goal:string;workspace:string
 export interface LiveMemory {id:string;title:string;content:string;projectId:string|null;private:boolean;access:Provider[];source:string;createdAt:string;updatedAt:string}
 export interface Workflow {id:string;title:string;instruction:string;providers:Provider[];mode:'relay'|'parallel';projectId:string|null}
 export interface LiveSchedule {id:string;title:string;instruction:string;projectId:string|null;provider:Provider;providers?:Provider[];workflowId?:string|null;repeat:'once'|'daily'|'weekly'|'monthly';nextAt:string|null;enabled:boolean;requireApproval:boolean;lastAt:string|null}
-export interface RuntimeData {projects:LiveProject[];memories:LiveMemory[];workflows:Workflow[];schedules:LiveSchedule[];runs:Run[];logs:{id:string;at:string;message:string;provider:Provider|null;runId:string|null;level:string}[];notifications:Notification[];quotaHistory:{provider:Provider;window:string;label:string;at:string;pct:number}[];paused:boolean;emergency:boolean;settings:{reserve:number}}
+export interface RuntimeData {meetingSpeakers?:{roomId:string;title:string;provider:Provider;status:'waiting'|'running'}[];projects:LiveProject[];memories:LiveMemory[];workflows:Workflow[];schedules:LiveSchedule[];runs:Run[];logs:{id:string;at:string;message:string;provider:Provider|null;runId:string|null;level:string}[];notifications:Notification[];quotaHistory:{provider:Provider;window:string;label:string;at:string;pct:number}[];paused:boolean;emergency:boolean;settings:{reserve:number}}
 const empty:RuntimeData={projects:[],memories:[],workflows:[],schedules:[],runs:[],logs:[],notifications:[],quotaHistory:[],paused:false,emergency:false,settings:{reserve:10}}
 let token:string|null=null
 async function getToken(){
@@ -41,8 +41,9 @@ function mirror(d:RuntimeData){
   useStudio.setState(s=>({tasks,projects,schedules,logs,memories:d.memories.map(m=>({id:m.id,title:m.title,content:m.content,projectId:m.projectId,type:'doc_knowledge',source:m.source,createdAt:m.createdAt,updatedAt:m.updatedAt,access:m.access.map(memberId),isPrivate:m.private,tags:[],versions:[]})),notifications:d.notifications.map(n=>({...n,read:!!n.read})),ui:{...s.ui,liveMonitor:true,paused:d.paused,emergency:d.emergency},members:s.members.filter(m=>PROVIDERS.includes(m.adapter as Provider)).map((m):Member=>{
     const provider=m.adapter as Provider
     const active=d.runs.find(r=>r.steps.some(st=>st.provider===provider&&st.status==='running'))
+    const meeting=d.meetingSpeakers?.find(st=>st.provider===provider&&st.status==='running')
     const daily=d.runs.flatMap(r=>r.steps).filter(st=>st.provider===provider&&st.status==='done'&&st.finishedAt&&new Date(st.finishedAt).toDateString()===new Date().toDateString())
-    return {...m,state:active?'working':m.loginStatus==='logged_in'?'idle':'offline',currentTaskId:active?.id??null,completedToday:daily.length,pendingSubtasks:d.runs.filter(r=>['queued','running','waiting','approval'].includes(r.status)).flatMap(r=>r.steps).filter(st=>st.provider===provider&&['queued','waiting'].includes(st.status)).length,workMinutesToday:daily.reduce((sum,st)=>sum+(Date.parse(st.finishedAt!)-Date.parse(st.startedAt??st.finishedAt!))/60000,0)}
+    return {...m,state:active||meeting?'working':m.loginStatus==='logged_in'?'idle':'offline',currentTaskId:active?.id??null,completedToday:daily.length,pendingSubtasks:d.runs.filter(r=>['queued','running','waiting','approval'].includes(r.status)).flatMap(r=>r.steps).filter(st=>st.provider===provider&&['queued','waiting'].includes(st.status)).length,workMinutesToday:daily.reduce((sum,st)=>sum+(Date.parse(st.finishedAt!)-Date.parse(st.startedAt??st.finishedAt!))/60000,0)}
   })}))
 }
 export const useRuntime=create<{data:RuntimeData;online:boolean;error:string;refresh:()=>Promise<void>;action:(b:Record<string,unknown>)=>Promise<unknown>}>((set,get)=>({

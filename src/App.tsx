@@ -15,6 +15,7 @@ import Dashboard from './pages/Dashboard'
 
 const LiveWorkspace = lazy(() => import('./pages/LiveWorkspace'))
 const LiveChat = lazy(() => import('./pages/LiveChat'))
+const LiveCouncil = lazy(() => import('./pages/LiveCouncil'))
 const Team = lazy(() => import('./pages/Team'))
 const MemberDetail = lazy(() => import('./pages/MemberDetail'))
 const ActivityPage = lazy(() => import('./pages/Activity'))
@@ -43,7 +44,7 @@ function Shell() {
     document.documentElement.classList.toggle('reduce-motion', ui.reducedMotion)
   }, [ui.theme, ui.reducedMotion])
   useEffect(() => setMobileNav(false), [loc.pathname])
-  const wide = loc.pathname.startsWith('/workflows') || loc.pathname === '/chat'
+  const wide = loc.pathname.startsWith('/workflows') || loc.pathname === '/chat' || loc.pathname === '/meeting'
 
   return (
     <MotionConfig reducedMotion={ui.reducedMotion ? 'always' : 'never'}>
@@ -65,7 +66,7 @@ function Shell() {
                   <Route path="/projects" element={<LiveWorkspace />} />
                   <Route path="/projects/:id" element={<LiveWorkspace />} />
                   <Route path="/tasks" element={<LiveWorkspace />} />
-                  <Route path="/meeting" element={<LiveWorkspace />} />
+                  <Route path="/meeting" element={<LiveCouncil />} />
                   <Route path="/workflows" element={<LiveWorkspace />} />
                   <Route path="/schedule" element={<LiveWorkspace />} />
                   <Route path="/memory" element={<LiveWorkspace />} />

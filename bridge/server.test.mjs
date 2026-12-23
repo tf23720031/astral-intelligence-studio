@@ -86,5 +86,17 @@ test('local bridge handles fixture CLI responses, hides private output, rejects 
     assert.equal(local['codex-cli'].messages.at(-1).text,'fixture chat response')
     assert.deepEqual((await remoteRequest('/conversations','GET',authorized)).data,local)
 
+    // The meeting room uses the same owner-only persistent host from both devices.
+    assert.equal((await remoteRequest('/meetings','GET',remoteHeaders)).code,403)
+    assert.equal((await remoteRequest('/meetings','POST',{...authorized,Origin:'https://evil.example'},{action:'create',title:'bad'})).code,403)
+    assert.equal((await fetch(url+'/meetings')).status,403)
+    const meeting=await remoteRequest('/meetings','POST',authorized,{action:'send',roomId:'general',id:'22222222-2222-4222-8222-222222222222',text:'@GPT hello meeting'})
+    assert.equal(meeting.code,200)
+    let room
+    for(let i=0;i<70;i++){room=await (await fetch(url+'/meetings?room=general',{headers})).json();if(!room.room.turn)break;await pause(100)}
+    assert.equal(room.room.messages.length,2)
+    assert.equal(room.room.messages[1].text,'fixture chat response')
+    assert.deepEqual((await remoteRequest('/meetings?room=general','GET',authorized)).data,room)
+
   } finally { child.kill(); await rm(dir,{recursive:true,force:true}) }
 })
